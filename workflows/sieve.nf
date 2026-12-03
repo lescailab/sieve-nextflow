@@ -4,6 +4,7 @@
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 include { PREPROCESS        } from '../subworkflows/local/preprocess/main'
+include { RESOLVE_TRAINING_PARAMS } from '../subworkflows/local/resolve_training_params/main'
 include { TRAIN_AND_EXPLAIN } from '../subworkflows/local/train_and_explain/main'
 include { ABLATION          } from '../subworkflows/local/ablation/main'
 include { EPISTASIS         } from '../subworkflows/local/epistasis/main'
@@ -38,6 +39,8 @@ workflow SIEVE {
 
     def needExplain = targetExplain || targetEpistasis || targetValidation || targetNull
     def needBestCheckpoint = selectedSteps.contains('cv') || needExplain
+    def useProvidedBestCheckpoint = (params.best_checkpoint && params.checkpoint_config) as boolean
+    def needBestParams = selectedSteps.contains('grid') || targetAblation || targetNull || (needBestCheckpoint && !useProvidedBestCheckpoint)
 
     //
     // SUBWORKFLOW: Preprocess — sex map, preprocessed data, grid search, best params, reference databases
@@ -45,6 +48,22 @@ workflow SIEVE {
     PREPROCESS(ch_selection_meta)
     ch_versions = ch_versions.mix(PREPROCESS.out.versions)
     ch_plot_sources = ch_plot_sources.mix(PREPROCESS.out.plot_sources)
+
+    //
+    // SUBWORKFLOW: Training hyperparameters — provided file, fixed values or grid search
+    //
+    ch_best_params_map_keyed = channel.empty()
+
+    if (needBestParams) {
+        RESOLVE_TRAINING_PARAMS(
+            ch_selection_meta,
+            PREPROCESS.out.preprocessed_keyed,
+            PREPROCESS.out.sex_map_keyed
+        )
+        ch_versions = ch_versions.mix(RESOLVE_TRAINING_PARAMS.out.versions)
+        ch_plot_sources = ch_plot_sources.mix(RESOLVE_TRAINING_PARAMS.out.plot_sources)
+        ch_best_params_map_keyed = RESOLVE_TRAINING_PARAMS.out.best_params_map_keyed
+    }
 
     //
     // SUBWORKFLOW: Train and explain — CV training, best checkpoint, explainability, null baseline comparison
@@ -71,8 +90,7 @@ workflow SIEVE {
             ch_selection_meta,
             PREPROCESS.out.preprocessed_keyed,
             PREPROCESS.out.sex_map_keyed,
-            PREPROCESS.out.best_params_path_keyed,
-            PREPROCESS.out.best_params_map_keyed
+            ch_best_params_map_keyed
         )
         ch_versions = ch_versions.mix(TRAIN_AND_EXPLAIN.out.versions)
         ch_plot_sources = ch_plot_sources.mix(TRAIN_AND_EXPLAIN.out.plot_sources)
@@ -144,7 +162,7 @@ workflow SIEVE {
             ch_selection_meta,
             PREPROCESS.out.preprocessed_keyed,
             PREPROCESS.out.sex_map_keyed,
-            PREPROCESS.out.best_params_map_keyed,
+            ch_best_params_map_keyed,
             ch_null_preprocessed_keyed
         )
         ch_versions = ch_versions.mix(ABLATION.out.versions)

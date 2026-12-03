@@ -1,15 +1,12 @@
 //
-// Subworkflow: Prepare all necessary files — sex map, preprocessed data, best params, reference databases
+// Subworkflow: Prepare all necessary files — sex map, preprocessed data, reference databases
 //
 
 include { SIEVE_INFER_SEX                                   } from '../../../modules/local/sieve/infer_sex/main'
 include { SIEVE_EMIT_SEX_MAP                                } from '../../../modules/local/sieve/emit_sex_map/main'
-include { SIEVE_EMIT_BEST_PARAMS                            } from '../../../modules/local/sieve/emit_best_params/main'
 include { SIEVE_PREPROCESS                                  } from '../../../modules/local/sieve/preprocess/main'
-include { SIEVE_TRAIN_SINGLE as SIEVE_TRAIN_SINGLE_GRID     } from '../../../modules/local/sieve/train_single/main'
-include { SIEVE_SELECT_BEST_PARAMS                          } from '../../../modules/local/sieve/select_best_params/main'
 include { SIEVE_DOWNLOAD_REFERENCES                         } from '../../../modules/local/sieve/download_references/main'
-include { buildTrainingGrid; buildFixedTrainingParams; extractTrainingParams; hasFixedTrainingParams; resolveExecuteSteps } from '../../../lib/sieve_helpers'
+include { resolveExecuteSteps } from '../../../lib/sieve_helpers'
 
 workflow PREPROCESS {
 
@@ -37,9 +34,7 @@ workflow PREPROCESS {
 
     def useProvidedSexMap = params.sex_map as boolean
     def useProvidedPreprocessed = params.preprocessed_data as boolean
-    def useProvidedBestParams = params.best_params as boolean
     def useProvidedBestCheckpoint = (params.best_checkpoint && params.checkpoint_config) as boolean
-    def useFixedTrainingParams = hasFixedTrainingParams(params)
 
     def needExplain = targetExplain || targetEpistasis || targetValidation || targetNull || targetAblation
     def needBestCheckpoint = targetCv || needExplain
@@ -138,114 +133,6 @@ workflow PREPROCESS {
     }
 
     //
-    // Grid search + select best params
-    //
-    def baseTrainingParams = [
-        epochs: params.train_epochs as Integer,
-        batch_size: params.train_batch_size as Integer,
-        chunk_size: params.train_chunk_size as Integer,
-        chunk_overlap: params.train_chunk_overlap as Integer,
-        aggregation_method: params.train_aggregation_method,
-        gradient_accumulation_steps: params.train_gradient_accumulation_steps as Integer,
-        gradient_clip: params.train_gradient_clip as Double,
-        seed: params.train_seed as Integer,
-        device: params.train_device,
-        early_stopping: params.train_early_stopping as Integer,
-        hidden_dim: params.train_hidden_dim as Integer,
-        num_attention_layers: params.train_num_attention_layers as Integer,
-        num_heads: params.train_num_heads != null ? (params.train_num_heads as Integer) : null,
-        classifier_type: params.train_classifier_type,
-        class_weighting: params.train_class_weighting,
-        num_pcs: params.num_pcs != null ? (params.num_pcs as Integer) : null,
-    ].findAll { _key, value -> value != null }
-
-    ch_best_params_path_keyed = channel.empty()
-    ch_best_params_map_keyed = channel.empty()
-
-    if (needBestParams) {
-        if (useProvidedBestParams) {
-            ch_best_params_path_keyed = channel.value(
-                tuple(
-                    cohortMeta.id,
-                    file(params.best_params, checkIfExists: true)
-                )
-            )
-        } else if (useProvidedBestCheckpoint) {
-            ch_best_params_path_keyed = channel.value(
-                tuple(
-                    cohortMeta.id,
-                    file(params.checkpoint_config, checkIfExists: true)
-                )
-            )
-        } else if (useFixedTrainingParams) {
-            def fixedParams = buildFixedTrainingParams(baseTrainingParams, params)
-
-            ch_fixed_params_input = channel.value(
-                tuple(
-                    [id: cohortMeta.id],
-                    fixedParams
-                )
-            )
-
-            SIEVE_EMIT_BEST_PARAMS(ch_fixed_params_input)
-            ch_versions = ch_versions.mix(SIEVE_EMIT_BEST_PARAMS.out.versions)
-
-            ch_best_params_path_keyed = SIEVE_EMIT_BEST_PARAMS.out.best_params.map { meta, best_params_yaml ->
-                tuple(meta.id, best_params_yaml)
-            }
-        } else {
-            def trainingGrid = buildTrainingGrid(
-                baseTrainingParams,
-                params.grid_lr,
-                params.grid_lambda_attr,
-                params.grid_latent_dim,
-                params.grid_hidden_dim,
-                params.grid_num_attention_layers
-            )
-
-            ch_grid_specs = channel
-                .fromList(trainingGrid)
-                .map { grid_params ->
-                    tuple(
-                        cohortMeta.id,
-                        [id: cohortMeta.id, run_id: grid_params.run_id, stage: 'grid', level: params.default_train_level],
-                        grid_params,
-                        params.default_train_level,
-                        params.val_split
-                    )
-                }
-
-            ch_grid_train_input = ch_grid_specs
-                .combine(ch_preprocessed_keyed, by: 0)
-                .combine(ch_sex_map_keyed, by: 0)
-                .map { _key, meta, grid_params, level, val_split, preprocessed, sex_map ->
-                    tuple(meta, preprocessed, sex_map, grid_params, level, val_split)
-                }
-
-            SIEVE_TRAIN_SINGLE_GRID(ch_grid_train_input)
-            ch_versions = ch_versions.mix(SIEVE_TRAIN_SINGLE_GRID.out.versions)
-
-            ch_grid_selection_dirs = SIEVE_TRAIN_SINGLE_GRID.out.selection_payload
-                .map { _meta, run_dir -> run_dir }
-                .collect()
-
-            SIEVE_SELECT_BEST_PARAMS(
-                ch_selection_meta,
-                ch_grid_selection_dirs
-            )
-            ch_versions = ch_versions.mix(SIEVE_SELECT_BEST_PARAMS.out.versions)
-
-            ch_best_params_path_keyed = SIEVE_SELECT_BEST_PARAMS.out.best_params.map { meta, best_params, _best_run_id, _summary ->
-                tuple(meta.id, best_params)
-            }
-        }
-
-        ch_best_params_map_keyed = ch_best_params_path_keyed.map { cohort_id, best_params_path ->
-            tuple(cohort_id, extractTrainingParams(best_params_path))
-        }
-    }
-
-    //
     // Download reference databases (for validation)
     //
     ch_ref_clinvar = channel.empty()
@@ -278,8 +165,6 @@ workflow PREPROCESS {
     preprocessed           = ch_preprocessed                // channel: [ val(meta), path(preprocessed) ]
     preprocessed_keyed     = ch_preprocessed_keyed          // channel: [ val(cohort_id), path(preprocessed) ]
     sex_map_keyed          = ch_sex_map_keyed               // channel: [ val(cohort_id), path(sex_map) ]
-    best_params_path_keyed = ch_best_params_path_keyed      // channel: [ val(cohort_id), path(best_params) ]
-    best_params_map_keyed  = ch_best_params_map_keyed       // channel: [ val(cohort_id), val(params_map) ]
     ref_clinvar            = ch_ref_clinvar                  // channel: path(clinvar)
     ref_gwas               = ch_ref_gwas                     // channel: path(gwas)
     ref_go_mapping         = ch_ref_go_mapping               // channel: path(go_mapping)

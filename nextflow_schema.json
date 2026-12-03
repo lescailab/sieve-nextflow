@@ -157,6 +157,12 @@
                     "description": "Number of bootstrap iterations for null calibration.",
                     "hidden": true
                 },
+                "null_use_best_fold_split": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Train the null model on the train/validation partition of the selected cross-validation fold, so real and null models differ only in the labels. Without cross-validation the null uses a random split set by val_split.",
+                    "hidden": true
+                },
                 "cohort_id": {
                     "type": "string",
                     "default": "cohort",
@@ -165,90 +171,77 @@
                 },
                 "train_epochs": {
                     "type": "integer",
-                    "default": 100,
                     "minimum": 1,
-                    "description": "Epochs per training run.",
+                    "description": "Epochs per training run. Built-in default 100; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_batch_size": {
                     "type": "integer",
-                    "default": 16,
                     "minimum": 1,
-                    "description": "Batch size for all training stages; larger values increase GPU memory usage.",
+                    "description": "Batch size for all training stages; larger values increase GPU memory usage. Built-in default 16; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_chunk_size": {
                     "type": "integer",
-                    "default": 3000,
                     "minimum": 100,
-                    "description": "Chunk size for all training stages; larger values increase GPU memory usage.",
+                    "description": "Chunk size for all training stages; larger values increase GPU memory usage. Built-in default 3000; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_chunk_overlap": {
                     "type": "integer",
-                    "default": 0,
                     "minimum": 0,
-                    "description": "Overlap between adjacent chunks (forwarded to sieve-train --chunk-overlap).",
+                    "description": "Overlap between adjacent chunks (forwarded to sieve-train --chunk-overlap). Built-in default 0; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_aggregation_method": {
                     "type": "string",
-                    "default": "mean",
-                    "description": "Aggregation method passed to SIEVE training.",
+                    "description": "Aggregation method passed to SIEVE training. Built-in default mean; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_gradient_accumulation_steps": {
                     "type": "integer",
-                    "default": 4,
                     "minimum": 1,
-                    "description": "Gradient accumulation steps for all training stages.",
+                    "description": "Gradient accumulation steps for all training stages. Built-in default 4; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_gradient_clip": {
                     "type": "number",
-                    "default": 1.0,
                     "minimum": 0.0,
-                    "description": "Gradient clipping threshold for all training stages.",
+                    "description": "Gradient clipping threshold for all training stages. Built-in default 1.0; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_seed": {
                     "type": "integer",
-                    "default": 42,
-                    "description": "Training random seed.",
+                    "description": "Training random seed. Built-in default 42; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_device": {
                     "type": "string",
-                    "default": "cuda",
-                    "description": "Training device passed to SIEVE (for example cuda or cpu).",
+                    "description": "Training device passed to SIEVE (for example cuda or cpu). Built-in default cuda; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_early_stopping": {
                     "type": "integer",
-                    "default": 10,
                     "minimum": 1,
-                    "description": "Early stopping patience for training runs.",
+                    "description": "Early stopping patience for training runs. Built-in default 10; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_hidden_dim": {
                     "type": "integer",
-                    "default": 64,
                     "minimum": 1,
-                    "description": "Default hidden dimension used across training stages.",
+                    "description": "Default hidden dimension used across training stages. Built-in default 64; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_num_attention_layers": {
                     "type": "integer",
-                    "default": 1,
                     "minimum": 1,
-                    "description": "Default number of attention layers used across training stages.",
+                    "description": "Default number of attention layers used across training stages. Built-in default 1; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_class_weighting": {
                     "type": "string",
-                    "default": "auto",
                     "enum": ["auto", "on", "off"],
-                    "description": "Inverse-frequency class weighting strategy (forwarded to sieve-train --class-weighting).",
+                    "description": "Inverse-frequency class weighting strategy (forwarded to sieve-train --class-weighting). Built-in default auto; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_lr": {

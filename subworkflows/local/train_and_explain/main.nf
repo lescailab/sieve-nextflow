@@ -21,8 +21,7 @@ workflow TRAIN_AND_EXPLAIN {
     _ch_selection_meta         // channel: val([id: cohort_id])
     ch_preprocessed_keyed      // channel: [ val(cohort_id), path(preprocessed) ]
     ch_sex_map_keyed           // channel: [ val(cohort_id), path(sex_map) ]
-    ch_best_params_path_keyed  // channel: [ val(cohort_id), path(best_params) ]
-    ch_best_params_map_keyed   // channel: [ val(cohort_id), val(params_map) ]
+    ch_best_params_map_keyed   // channel: [ val(cohort_id), val(resolved training params) ]
 
     main:
 
@@ -45,31 +44,13 @@ workflow TRAIN_AND_EXPLAIN {
     def needExplain = targetExplain || targetEpistasis || targetValidation || targetNull
     def needBestCheckpoint = targetCv || needExplain
 
-    def baseTrainingParams = [
-        epochs: params.train_epochs as Integer,
-        batch_size: params.train_batch_size as Integer,
-        chunk_size: params.train_chunk_size as Integer,
-        chunk_overlap: params.train_chunk_overlap as Integer,
-        aggregation_method: params.train_aggregation_method,
-        gradient_accumulation_steps: params.train_gradient_accumulation_steps as Integer,
-        gradient_clip: params.train_gradient_clip as Double,
-        seed: params.train_seed as Integer,
-        device: params.train_device,
-        early_stopping: params.train_early_stopping as Integer,
-        hidden_dim: params.train_hidden_dim as Integer,
-        num_attention_layers: params.train_num_attention_layers as Integer,
-        num_heads: params.train_num_heads != null ? (params.train_num_heads as Integer) : null,
-        classifier_type: params.train_classifier_type,
-        class_weighting: params.train_class_weighting,
-        num_pcs: params.num_pcs != null ? (params.num_pcs as Integer) : null,
-    ].findAll { _key, value -> value != null }
-
     def runSingleTrainingForMain = (params.cv_folds as Integer ?: 5) <= 1
 
     //
     // Best checkpoint: train CV + select, or use provided
     //
     ch_best_checkpoint_keyed = channel.empty()
+    ch_best_fold_info_keyed = channel.empty()
     ch_published_best_model = channel.empty()
     ch_published_cv_folds = channel.empty()
 
@@ -105,10 +86,9 @@ workflow TRAIN_AND_EXPLAIN {
                 .join(ch_sex_map_keyed, by: 0)
                 .join(ch_best_params_map_keyed, by: 0)
                 .map { _key, meta, level, val_split, preprocessed, sex_map, best_params_map ->
-                    def mergedParams = new LinkedHashMap(baseTrainingParams)
-                    mergedParams.putAll(best_params_map instanceof Map ? best_params_map : [:])
+                    def mergedParams = new LinkedHashMap(best_params_map)
                     mergedParams.put('annotation_level', level)
-                    tuple(meta, preprocessed, sex_map, mergedParams, level, val_split)
+                    tuple(meta, preprocessed, sex_map, mergedParams, level, val_split, [])
                 }
 
             SIEVE_TRAIN_SINGLE_MAIN(ch_single_main_input)
@@ -135,9 +115,9 @@ workflow TRAIN_AND_EXPLAIN {
             ch_cv_input = ch_cv_spec
                 .join(ch_preprocessed_keyed, by: 0)
                 .join(ch_sex_map_keyed, by: 0)
-                .join(ch_best_params_path_keyed, by: 0)
-                .map { _key, meta, level, cv_folds, preprocessed, sex_map, best_params ->
-                    tuple(meta, preprocessed, sex_map, best_params, level, cv_folds)
+                .join(ch_best_params_map_keyed, by: 0)
+                .map { _key, meta, level, cv_folds, preprocessed, sex_map, best_params_map ->
+                    tuple(meta, preprocessed, sex_map, best_params_map, level, cv_folds)
                 }
 
             SIEVE_TRAIN_CV(ch_cv_input)
@@ -149,6 +129,10 @@ workflow TRAIN_AND_EXPLAIN {
 
             ch_best_checkpoint_keyed = SIEVE_SELECT_BEST_CHECKPOINT.out.best_checkpoint.map { meta, checkpoint, config, _fold_id, _summary ->
                 tuple(meta.id, checkpoint, config)
+            }
+
+            ch_best_fold_info_keyed = SIEVE_SELECT_BEST_CHECKPOINT.out.best_fold_info.map { meta, fold_info ->
+                tuple(meta.id, fold_info)
             }
 
             ch_published_best_model = SIEVE_SELECT_BEST_CHECKPOINT.out.best_checkpoint.map { _meta, checkpoint, fold_config, _fold_id, cv_summary ->
@@ -221,6 +205,15 @@ workflow TRAIN_AND_EXPLAIN {
     }
 
     if (targetNull) {
+        // The null model trains on the partition of the selected real fold, so
+        // real and null models differ only in the labels. The partition exists
+        // only when this run trains the real model by cross-validation.
+        def nullUsesFoldSplit = params.null_use_best_fold_split && !useProvidedBestCheckpoint && !runSingleTrainingForMain
+        if (params.null_use_best_fold_split && !nullUsesFoldSplit) {
+            log.warn('null_use_best_fold_split is set, but this run has no cross-validation fold to take the partition from; the null model uses a random split with val_split instead.')
+        }
+        ch_null_split_keyed = nullUsesFoldSplit ? ch_best_fold_info_keyed : channel.value(tuple(cohortMeta.id, []))
+
         ch_null_train_spec = channel.value(
             tuple(
                 cohortMeta.id,
@@ -234,11 +227,11 @@ workflow TRAIN_AND_EXPLAIN {
             .join(ch_null_preprocessed_keyed, by: 0)
             .join(ch_sex_map_keyed, by: 0)
             .join(ch_best_params_map_keyed, by: 0)
-            .map { _key, meta, level, val_split, preprocessed_null, sex_map, best_params_map ->
-                def nullParams = new LinkedHashMap(baseTrainingParams)
-                nullParams.putAll(best_params_map instanceof Map ? best_params_map : [:])
+            .join(ch_null_split_keyed, by: 0)
+            .map { _key, meta, level, val_split, preprocessed_null, sex_map, best_params_map, split_file ->
+                def nullParams = new LinkedHashMap(best_params_map)
                 nullParams.put('annotation_level', level)
-                tuple(meta, preprocessed_null, sex_map, nullParams, level, val_split)
+                tuple(meta, preprocessed_null, sex_map, nullParams, level, val_split, split_file)
             }
 
         SIEVE_TRAIN_SINGLE_NULL(ch_null_train_input)

@@ -21,7 +21,7 @@ workflow ABLATION {
     ch_selection_meta          // channel: val([id: cohort_id])
     ch_preprocessed_keyed      // channel: [ val(cohort_id), path(preprocessed) ]
     ch_sex_map_keyed           // channel: [ val(cohort_id), path(sex_map) ]
-    ch_best_params_map_keyed   // channel: [ val(cohort_id), val(params_map) ]
+    ch_best_params_map_keyed   // channel: [ val(cohort_id), val(resolved training params) ]
     ch_null_preprocessed_keyed // channel: [ val(cohort_id), path(preprocessed_null) ]
 
     main:
@@ -30,25 +30,6 @@ workflow ABLATION {
     ch_plot_sources = channel.empty()
 
     def cohortMeta = [id: params.cohort_id ?: 'cohort']
-
-    def baseTrainingParams = [
-        epochs: params.train_epochs as Integer,
-        batch_size: params.train_batch_size as Integer,
-        chunk_size: params.train_chunk_size as Integer,
-        chunk_overlap: params.train_chunk_overlap as Integer,
-        aggregation_method: params.train_aggregation_method,
-        gradient_accumulation_steps: params.train_gradient_accumulation_steps as Integer,
-        gradient_clip: params.train_gradient_clip as Double,
-        seed: params.train_seed as Integer,
-        device: params.train_device,
-        early_stopping: params.train_early_stopping as Integer,
-        hidden_dim: params.train_hidden_dim as Integer,
-        num_attention_layers: params.train_num_attention_layers as Integer,
-        num_heads: params.train_num_heads != null ? (params.train_num_heads as Integer) : null,
-        classifier_type: params.train_classifier_type,
-        class_weighting: params.train_class_weighting,
-        num_pcs: params.num_pcs != null ? (params.num_pcs as Integer) : null,
-    ].findAll { _key, value -> value != null }
 
     ch_ablation_specs = channel
         .fromList(['L0', 'L1', 'L2', 'L3'])
@@ -70,10 +51,9 @@ workflow ABLATION {
         .combine(ch_sex_map_keyed, by: 0)
         .combine(ch_best_params_map_keyed, by: 0)
         .map { _key, meta, level, val_split, preprocessed, sex_map, best_params_map ->
-            def ablationParams = new LinkedHashMap(baseTrainingParams)
-            ablationParams.putAll(best_params_map instanceof Map ? best_params_map : [:])
+            def ablationParams = new LinkedHashMap(best_params_map)
             ablationParams.put('annotation_level', level)
-            tuple(meta, preprocessed, sex_map, ablationParams, level, val_split)
+            tuple(meta, preprocessed, sex_map, ablationParams, level, val_split, [])
         }
 
     SIEVE_TRAIN_SINGLE_ABLATION(ch_ablation_train_input)
@@ -119,8 +99,7 @@ workflow ABLATION {
         .combine(ch_sex_map_keyed, by: 0)
         .combine(ch_best_params_map_keyed, by: 0)
         .map { _key, meta, level, val_split, preprocessed_null, sex_map, best_params_map ->
-            def nullParams = new LinkedHashMap(baseTrainingParams)
-            nullParams.putAll(best_params_map instanceof Map ? best_params_map : [:])
+            def nullParams = new LinkedHashMap(best_params_map)
             nullParams.put('annotation_level', level)
             tuple(
                 [id: meta.id, run_id: "null_ablation_${level}", stage: 'ablation_null', level: level],
@@ -128,7 +107,8 @@ workflow ABLATION {
                 sex_map,
                 nullParams,
                 level,
-                val_split
+                val_split,
+                []
             )
         }
 

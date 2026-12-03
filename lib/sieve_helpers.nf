@@ -173,11 +173,13 @@ def validateSieveArguments(
         }
     }
 
-    // Source-of-best-params precedence info (best_checkpoint > best_params > fixed params > grid).
+    // Hyperparameter sources: a provided checkpoint is used as the main model; a
+    // --best_params file replaces the grid search; values given at launch
+    // override the file in every model the run trains.
     if (bestCheckpoint && (bestParams || hasFixedTrainingParams(pipelineParams))) {
-        logHandle?.warn('--best_checkpoint takes precedence over --best_params and fixed --train_lr/--train_lambda_attr/--train_latent_dim, which will be ignored for the main model.')
+        logHandle?.warn('--best_checkpoint is used as the main model; --best_params and --train_* values apply only to the models this run trains (null, ablation).')
     } else if (bestParams && hasFixedTrainingParams(pipelineParams)) {
-        logHandle?.warn('--best_params takes precedence over fixed --train_lr/--train_lambda_attr/--train_latent_dim, which will be ignored.')
+        logHandle?.warn('--train_lr/--train_lambda_attr/--train_latent_dim given at launch override the values in --best_params.')
     }
 
     def targetSex = selectedSteps.contains('sex')
@@ -346,6 +348,91 @@ def renderParamsAsYaml(paramsMap) {
     return yaml.dumpAsMap(serializable)
 }
 
+// Built-in values for the sieve-train options the pipeline always sets. They
+// apply only where neither the --best_params file nor a launch parameter gives
+// a value: a value passed at launch is an explicit choice and overrides the
+// file, and the file overrides these built-in values.
+def trainingDefaults() {
+    return [
+        epochs: 100,
+        batch_size: 16,
+        chunk_size: 3000,
+        chunk_overlap: 0,
+        aggregation_method: 'mean',
+        gradient_accumulation_steps: 4,
+        gradient_clip: 1.0,
+        seed: 42,
+        device: 'cuda',
+        early_stopping: 10,
+        hidden_dim: 64,
+        num_attention_layers: 1,
+        class_weighting: 'auto',
+    ]
+}
+
+// Training options given explicitly at launch (train_* parameters left null are absent).
+def launchTrainingParams(pipelineParams) {
+    def p = pipelineParams
+    def launch = [
+        epochs: p.train_epochs != null ? (p.train_epochs as Integer) : null,
+        batch_size: p.train_batch_size != null ? (p.train_batch_size as Integer) : null,
+        chunk_size: p.train_chunk_size != null ? (p.train_chunk_size as Integer) : null,
+        chunk_overlap: p.train_chunk_overlap != null ? (p.train_chunk_overlap as Integer) : null,
+        aggregation_method: p.train_aggregation_method,
+        gradient_accumulation_steps: p.train_gradient_accumulation_steps != null ? (p.train_gradient_accumulation_steps as Integer) : null,
+        gradient_clip: p.train_gradient_clip != null ? (p.train_gradient_clip as Double) : null,
+        seed: p.train_seed != null ? (p.train_seed as Integer) : null,
+        device: p.train_device,
+        early_stopping: p.train_early_stopping != null ? (p.train_early_stopping as Integer) : null,
+        hidden_dim: p.train_hidden_dim != null ? (p.train_hidden_dim as Integer) : null,
+        num_attention_layers: p.train_num_attention_layers != null ? (p.train_num_attention_layers as Integer) : null,
+        class_weighting: p.train_class_weighting,
+        lr: p.train_lr != null ? (p.train_lr as Double) : null,
+        lambda_attr: p.train_lambda_attr != null ? (p.train_lambda_attr as Double) : null,
+        latent_dim: p.train_latent_dim != null ? (p.train_latent_dim as Integer) : null,
+        num_heads: p.train_num_heads != null ? (p.train_num_heads as Integer) : null,
+        classifier_type: p.train_classifier_type,
+    ]
+    return launch.findAll { _key, value -> value != null }
+}
+
+// Keys explored by the grid search. In grid mode the grid value of these keys
+// is the one under test, so a launch value does not replace it.
+def gridSearchKeys() {
+    return ['lr', 'lambda_attr', 'latent_dim', 'hidden_dim', 'num_attention_layers']
+}
+
+// Final training options: built-in values, then the file, then launch values.
+// Population-structure settings come only from the pipeline parameters, never
+// from a file, so every step of a run shares the design chosen at launch.
+def resolveTrainingParams(fileParams, pipelineParams, excludeLaunchKeys = []) {
+    def resolved = new java.util.LinkedHashMap(trainingDefaults())
+    resolved.putAll(fileParams instanceof Map ? fileParams : [:])
+    launchTrainingParams(pipelineParams).each { key, value ->
+        if (!(key in excludeLaunchKeys)) {
+            resolved.put(key, value)
+        }
+    }
+    resolved.put('num_pcs', pipelineParams.num_pcs != null ? (pipelineParams.num_pcs as Integer) : 0)
+    return resolved
+}
+
+// Value of one top-level key (or of hyperparameters.<key>) in a YAML file; null if absent.
+def readYamlValue(configPath, key) {
+    def yaml = new org.yaml.snakeyaml.Yaml()
+    def parsed = null
+    java.nio.file.Files.newInputStream(asNioPath(configPath)).withCloseable { inputStream ->
+        parsed = yaml.load(inputStream)
+    }
+    if (!(parsed instanceof Map)) {
+        return null
+    }
+    if (parsed.containsKey(key)) {
+        return parsed[key]
+    }
+    return parsed.hyperparameters instanceof Map ? parsed.hyperparameters[key] : null
+}
+
 def extractTrainingParams(configPath) {
     def allowedKeys = [
         'epochs',
@@ -366,11 +453,8 @@ def extractTrainingParams(configPath) {
         'annotation_level',
         'num_heads',
         'num_workers',
-        'max_variants_per_batch',
         'classifier_type',
         'class_weighting',
-        'pc_map',
-        'num_pcs',
     ] as Set
 
     def yaml = new org.yaml.snakeyaml.Yaml()

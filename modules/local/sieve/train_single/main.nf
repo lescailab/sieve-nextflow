@@ -7,7 +7,7 @@ process SIEVE_TRAIN_SINGLE {
     container "${(workflow.containerEngine in ['singularity', 'apptainer']) && !task.ext.singularity_pull_docker_container ? 'oras://ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f' : 'ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f'}"
 
     input:
-    tuple val(meta), path(preprocessed), path(sex_map), val(train_params), val(level), val(val_split)
+    tuple val(meta), path(preprocessed), path(sex_map), val(train_params), val(level), val(val_split), path(split_file)
 
     output:
     tuple val(meta), path('results.yaml'), path('config.yaml'), path('best_model.pt'), emit: train_artifacts
@@ -32,6 +32,8 @@ process SIEVE_TRAIN_SINGLE {
             "--${cliKey} ${cliValue}"
         }
         .join(' ')
+    // A recorded partition (fold_info.yaml) replaces the random validation split.
+    def splitArgs = split_file ? "--split-file ${split_file}" : "--val-split ${val_split}"
 
     """
     mkdir -p train_output
@@ -41,7 +43,7 @@ process SIEVE_TRAIN_SINGLE {
         --sex-map ${sex_map} \
         --output-dir train_output \
         --level ${level} \
-        --val-split ${val_split} \
+        ${splitArgs} \
         ${trainParamArgs} \
         ${args}
 
@@ -49,7 +51,8 @@ process SIEVE_TRAIN_SINGLE {
 
     results_candidate=\$(find train_output -maxdepth 3 -type f \\( -name 'results.yaml' -o -name '*results*.yaml' \\) | head -n 1 || true)
     config_candidate=\$(find train_output -maxdepth 3 -type f \\( -name 'config.yaml' -o -name '*config*.yaml' \\) | head -n 1 || true)
-    model_candidate=\$(find train_output -maxdepth 5 -type f \\( -name 'best_model.pt' -o -name '*checkpoint*.pt' -o -name '*.pt' \\) | head -n 1 || true)
+    # best_model.pt by name: the run directory also holds last_model.pt
+    model_candidate=\$(find train_output -maxdepth 5 -type f -name 'best_model.pt' | head -n 1 || true)
 
     [[ -n "\${results_candidate}" ]] || { echo "ERROR: Missing training results YAML" >&2; exit 1; }
     [[ -n "\${config_candidate}" ]] || { echo "ERROR: Missing training config YAML" >&2; exit 1; }
@@ -81,7 +84,9 @@ END_VERSIONS
     def runIdRawStub = meta.run_id ?: (train_params instanceof Map ? train_params.run_id : null) ?: 'run'
     def runIdStub = runIdRawStub.toString().replaceAll(/[^A-Za-z0-9_.-]/, '_')
     def trainParamMapStub = train_params instanceof Map ? train_params : [:]
+    def splitArgsStub = split_file ? "--split-file ${split_file}" : "--val-split ${val_split}"
     """
+    # sieve-train split options: ${splitArgsStub}
     mkdir -p train_output
 
     run_idx=\$(echo "${runIdStub}" | tr -cd '0-9' | head -c 3)

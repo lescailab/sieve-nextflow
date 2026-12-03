@@ -157,6 +157,26 @@
                     "description": "Number of bootstrap iterations for null calibration.",
                     "hidden": true
                 },
+                "null_data": {
+                    "type": ["string", "null"],
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.pt$",
+                    "description": "Null tensor written by sieve-create-null-baseline, used instead of creating one. It must hold the samples of the real tensor in the same order; in a PC-adjusted run it must be stratified on --pc_map with --num_pcs PCs, otherwise unrestricted. The run stops before null training if any condition fails."
+                },
+                "null_n_strata": {
+                    "type": "integer",
+                    "default": 10,
+                    "minimum": 2,
+                    "description": "Number of PC-propensity strata for the null permutation in a PC-adjusted run.",
+                    "hidden": true
+                },
+                "null_use_best_fold_split": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Train the null model on the train/validation partition of the selected cross-validation fold, so real and null models differ only in the labels. Without cross-validation the null uses a random split set by val_split.",
+                    "hidden": true
+                },
                 "cohort_id": {
                     "type": "string",
                     "default": "cohort",
@@ -165,90 +185,83 @@
                 },
                 "train_epochs": {
                     "type": "integer",
-                    "default": 100,
                     "minimum": 1,
-                    "description": "Epochs per training run.",
+                    "description": "Epochs per training run. Built-in default 100; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_batch_size": {
                     "type": "integer",
-                    "default": 16,
                     "minimum": 1,
-                    "description": "Batch size for all training stages; larger values increase GPU memory usage.",
+                    "description": "Batch size for all training stages; larger values increase GPU memory usage. Built-in default 16; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_chunk_size": {
                     "type": "integer",
-                    "default": 3000,
                     "minimum": 100,
-                    "description": "Chunk size for all training stages; larger values increase GPU memory usage.",
+                    "description": "Chunk size for all training stages; larger values increase GPU memory usage. Built-in default 3000; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_chunk_overlap": {
                     "type": "integer",
-                    "default": 0,
                     "minimum": 0,
-                    "description": "Overlap between adjacent chunks (forwarded to sieve-train --chunk-overlap).",
+                    "description": "Overlap between adjacent chunks (forwarded to sieve-train --chunk-overlap). Built-in default 0; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_aggregation_method": {
                     "type": "string",
-                    "default": "mean",
-                    "description": "Aggregation method passed to SIEVE training.",
+                    "description": "Aggregation method passed to SIEVE training. Built-in default mean; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_gradient_accumulation_steps": {
                     "type": "integer",
-                    "default": 4,
                     "minimum": 1,
-                    "description": "Gradient accumulation steps for all training stages.",
+                    "description": "Gradient accumulation steps for all training stages. Built-in default 4; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_gradient_clip": {
                     "type": "number",
-                    "default": 1.0,
                     "minimum": 0.0,
-                    "description": "Gradient clipping threshold for all training stages.",
+                    "description": "Gradient clipping threshold for all training stages. Built-in default 1.0; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_seed": {
                     "type": "integer",
-                    "default": 42,
-                    "description": "Training random seed.",
+                    "description": "Training random seed. Built-in default 42; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_device": {
                     "type": "string",
-                    "default": "cuda",
-                    "description": "Training device passed to SIEVE (for example cuda or cpu).",
+                    "description": "Training device passed to SIEVE (for example cuda or cpu). Built-in default cuda; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_early_stopping": {
                     "type": "integer",
-                    "default": 10,
                     "minimum": 1,
-                    "description": "Early stopping patience for training runs.",
+                    "description": "Early stopping patience for training runs. Built-in default 10; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_hidden_dim": {
                     "type": "integer",
-                    "default": 64,
                     "minimum": 1,
-                    "description": "Default hidden dimension used across training stages.",
+                    "description": "Default hidden dimension used across training stages. Built-in default 64; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_num_attention_layers": {
                     "type": "integer",
-                    "default": 1,
                     "minimum": 1,
-                    "description": "Default number of attention layers used across training stages.",
+                    "description": "Default number of attention layers used across training stages. Built-in default 1; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
                 "train_class_weighting": {
                     "type": "string",
-                    "default": "auto",
                     "enum": ["auto", "on", "off"],
-                    "description": "Inverse-frequency class weighting strategy (forwarded to sieve-train --class-weighting).",
+                    "description": "Inverse-frequency class weighting strategy (forwarded to sieve-train --class-weighting). Built-in default auto; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
+                    "hidden": true
+                },
+                "chromosome_embedding": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Build the model with the chromosome embedding (the framework default). False passes --no-chromosome-embedding to every training step, which builds the model with the relative-position bucket only. Explanation rebuilds the architecture recorded in the training config.",
                     "hidden": true
                 },
                 "train_lr": {
@@ -279,18 +292,67 @@
                     "description": "Optional classifier-head architecture (forwarded to sieve-train --classifier-type). When null, the SIEVE default is used.",
                     "hidden": true
                 },
+                "run_pca": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Compute ancestry PCs from --vcf with PLINK2 (autosomal biallelic SNVs; variant QC, sample QC, LD pruning, unrelated subset, projection of every sample). Makes the run PC-adjusted: PCs are covariates of every model and the null is permuted within PC-propensity strata. Requires --vcf; set to false with --pc_map for a run starting from --preprocessed_data."
+                },
                 "pc_map": {
                     "type": ["string", "null"],
                     "format": "file-path",
                     "exists": true,
-                    "description": "Optional TSV with sample_id, PC1, PC2, ... for population-structure adjustment. Shared between sieve-train and sieve-explain.",
-                    "hidden": true
+                    "description": "PC table already computed (TSV: sample_id, PC1, PC2, ...), used with --run_pca false. Makes the run PC-adjusted, as --run_pca does. A provided --null_data must have been stratified on this same file."
                 },
                 "num_pcs": {
                     "type": "integer",
-                    "default": 0,
+                    "default": 10,
                     "minimum": 0,
-                    "description": "Number of principal components from --pc_map to use as covariates.",
+                    "description": "Number of PCs used as covariates and for the null strata in a PC-adjusted run; not used in an unadjusted run (--run_pca false, no --pc_map)."
+                },
+                "pca_n_pcs": {
+                    "type": "integer",
+                    "default": 20,
+                    "minimum": 1,
+                    "description": "Number of PCs computed by PLINK2 (--pca); --num_pcs of them are used.",
+                    "hidden": true
+                },
+                "pca_maf": {
+                    "type": "number",
+                    "default": 0.05,
+                    "minimum": 0,
+                    "maximum": 0.5,
+                    "description": "Minor allele frequency threshold of the PCA variant QC (PLINK2 --maf).",
+                    "hidden": true
+                },
+                "pca_geno": {
+                    "type": "number",
+                    "default": 0.02,
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Maximum variant missingness of the PCA variant QC (PLINK2 --geno).",
+                    "hidden": true
+                },
+                "pca_mind": {
+                    "type": "number",
+                    "default": 0.05,
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Maximum sample missingness of the PCA sample QC (PLINK2 --mind); the run stops if more than 20% of samples are removed.",
+                    "hidden": true
+                },
+                "pca_r2": {
+                    "type": "number",
+                    "default": 0.2,
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "r-squared threshold of LD pruning (PLINK2 --indep-pairwise 50 5 r2).",
+                    "hidden": true
+                },
+                "pca_lrld_file": {
+                    "type": ["string", "null"],
+                    "format": "file-path",
+                    "exists": true,
+                    "description": "Long-range LD regions excluded before PCA (bed1: chromosome, start, end, name). The built-in list is in GRCh37 coordinates; other builds require this file.",
                     "hidden": true
                 },
                 "explain_n_steps": {
@@ -393,8 +455,8 @@
                 },
                 "chrx_include_sex_chroms": {
                     "type": "boolean",
-                    "default": false,
-                    "description": "Include sex chromosomes in the corrected output of sieve-correct-chrx-bias (--include-sex-chroms).",
+                    "default": true,
+                    "description": "Keep chrX and chrY in the corrected rankings, flagged and normalised per chromosome (--include-sex-chroms). The pipeline always calibrates against the null with delta_rank, which removes the ploidy-driven chrX inflation, so excluding sex chromosomes only discards X-linked signal.",
                     "hidden": true
                 },
                 "grid_lr": {

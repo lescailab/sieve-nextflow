@@ -4,15 +4,16 @@ process SIEVE_TRAIN_SINGLE {
     label 'process_gpu'
 
     conda "${moduleDir}/environment.yml"
-    container "${(workflow.containerEngine in ['singularity', 'apptainer']) && !task.ext.singularity_pull_docker_container ? 'oras://ghcr.io/lescailab/sieve-container:97c6b69bbe1c73b2' : 'ghcr.io/lescailab/sieve-container:97c6b69bbe1c73b2'}"
+    container "${(workflow.containerEngine in ['singularity', 'apptainer']) && !task.ext.singularity_pull_docker_container ? 'oras://ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f' : 'ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f'}"
 
     input:
-    tuple val(meta), path(preprocessed), path(sex_map), val(train_params), val(level), val(val_split)
+    tuple val(meta), path(preprocessed), path(sex_map), val(train_params), val(level), val(val_split), path(split_file), path(pc_map)
 
     output:
     tuple val(meta), path('results.yaml'), path('config.yaml'), path('best_model.pt'), emit: train_artifacts
     tuple val(meta), path('training_history.yaml'), optional: true, emit: history
     tuple val(meta), path('*_selection_payload'), emit: selection_payload
+    tuple val(meta), path('*_emissions.csv'), optional: true, emit: emissions
     path "versions.yml", emit: versions, topic: 'versions'
     when:
     task.ext.when == null || task.ext.when
@@ -32,6 +33,10 @@ process SIEVE_TRAIN_SINGLE {
             "--${cliKey} ${cliValue}"
         }
         .join(' ')
+    // A recorded partition (fold_info.yaml) replaces the random validation split.
+    def splitArgs = split_file ? "--split-file ${split_file}" : "--val-split ${val_split}"
+    // PC covariates (PC-adjusted design); --num-pcs comes from train_params.
+    def pcArgs = pc_map ? "--pc-map ${pc_map}" : ''
 
     """
     mkdir -p train_output
@@ -41,7 +46,8 @@ process SIEVE_TRAIN_SINGLE {
         --sex-map ${sex_map} \
         --output-dir train_output \
         --level ${level} \
-        --val-split ${val_split} \
+        ${splitArgs} \
+        ${pcArgs} \
         ${trainParamArgs} \
         ${args}
 
@@ -49,7 +55,8 @@ process SIEVE_TRAIN_SINGLE {
 
     results_candidate=\$(find train_output -maxdepth 3 -type f \\( -name 'results.yaml' -o -name '*results*.yaml' \\) | head -n 1 || true)
     config_candidate=\$(find train_output -maxdepth 3 -type f \\( -name 'config.yaml' -o -name '*config*.yaml' \\) | head -n 1 || true)
-    model_candidate=\$(find train_output -maxdepth 5 -type f \\( -name 'best_model.pt' -o -name '*checkpoint*.pt' -o -name '*.pt' \\) | head -n 1 || true)
+    # best_model.pt by name: the run directory also holds last_model.pt
+    model_candidate=\$(find train_output -maxdepth 5 -type f -name 'best_model.pt' | head -n 1 || true)
 
     [[ -n "\${results_candidate}" ]] || { echo "ERROR: Missing training results YAML" >&2; exit 1; }
     [[ -n "\${config_candidate}" ]] || { echo "ERROR: Missing training config YAML" >&2; exit 1; }
@@ -62,6 +69,13 @@ process SIEVE_TRAIN_SINGLE {
     history_candidate=\$(find train_output -maxdepth 3 -type f -name '*history*.yaml' | head -n 1 || true)
     if [[ -n "\${history_candidate}" ]]; then
         cp "\${history_candidate}" training_history.yaml
+    fi
+
+    # CodeCarbon energy and emissions of this training run, named by run so
+    # that files from different runs do not overwrite each other when published.
+    emissions_candidate=\$(find train_output -maxdepth 4 -type f -path '*co2footprint/emissions.csv' | head -n 1 || true)
+    if [[ -n "\${emissions_candidate}" ]]; then
+        cp "\${emissions_candidate}" ${runId}_emissions.csv
     fi
 
     mkdir -p ${runId}_selection_payload
@@ -81,7 +95,13 @@ END_VERSIONS
     def runIdRawStub = meta.run_id ?: (train_params instanceof Map ? train_params.run_id : null) ?: 'run'
     def runIdStub = runIdRawStub.toString().replaceAll(/[^A-Za-z0-9_.-]/, '_')
     def trainParamMapStub = train_params instanceof Map ? train_params : [:]
+    def splitArgsStub = split_file ? "--split-file ${split_file}" : "--val-split ${val_split}"
+    def pcArgsStub = pc_map ? "--pc-map ${pc_map} --num-pcs ${trainParamMapStub.num_pcs}" : ''
+    def argsStub = task.ext.args ?: ''
     """
+    # sieve-train extra options: ${argsStub}
+    # sieve-train split options: ${splitArgsStub}
+    # sieve-train PC options: ${pcArgsStub}
     mkdir -p train_output
 
     run_idx=\$(echo "${runIdStub}" | tr -cd '0-9' | head -c 3)
@@ -127,6 +147,8 @@ epochs:
     accuracy: \${acc}
     loss: \${loss}
 EOF_STUB_HISTORY
+
+    touch ${runIdStub}_emissions.csv
 
     mkdir -p ${runIdStub}_selection_payload
     cp results.yaml ${runIdStub}_selection_payload/results.yaml

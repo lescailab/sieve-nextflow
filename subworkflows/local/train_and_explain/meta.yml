@@ -11,6 +11,7 @@ components:
   - sieve/select/best/checkpoint
   - sieve/explain
   - sieve/create/null/baseline
+  - sieve/check/null/design
   - sieve/train/single
   - sieve/compare/attributions
   - sieve/bootstrap/null/calibration
@@ -26,12 +27,12 @@ input:
   - ch_sex_map_keyed:
       type: channel
       description: Keyed channel of sex maps.
-  - ch_best_params_path_keyed:
-      type: channel
-      description: Keyed channel of best-parameter YAML files.
   - ch_best_params_map_keyed:
       type: channel
       description: Keyed channel of parsed hyperparameter maps.
+  - ch_pc_map_keyed:
+      type: channel
+      description: Keyed channel of principal-component tables.
 output:
   - published_best_model:
       type: channel
@@ -72,6 +73,12 @@ output:
   - best_checkpoint_keyed:
       type: channel
       description: Keyed channel of checkpoint/config tuples.
+  - published_co2:
+      type: channel
+      description: Channel of CodeCarbon emissions files.
+  - published_null_dataset:
+      type: channel
+      description: Channel of null-dataset creation logs and design reports.
   - versions:
       type: channel
       description: Channel of software version entries emitted by nested modules.

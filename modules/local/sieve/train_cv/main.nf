@@ -4,79 +4,64 @@ process SIEVE_TRAIN_CV {
     label 'process_gpu'
 
     conda "${moduleDir}/environment.yml"
-    container "${(workflow.containerEngine in ['singularity', 'apptainer']) && !task.ext.singularity_pull_docker_container ? 'oras://ghcr.io/lescailab/sieve-container:97c6b69bbe1c73b2' : 'ghcr.io/lescailab/sieve-container:97c6b69bbe1c73b2'}"
+    container "${(workflow.containerEngine in ['singularity', 'apptainer']) && !task.ext.singularity_pull_docker_container ? 'oras://ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f' : 'ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f'}"
 
     input:
-    tuple val(meta), path(preprocessed), path(sex_map), path(best_params), val(level), val(cv_folds)
+    tuple val(meta), path(preprocessed), path(sex_map), val(train_params), val(level), val(cv_folds), path(pc_map)
 
     output:
     tuple val(meta), path('cv_output'), path('cv_results.yaml'), emit: cv_bundle
     tuple val(meta), path('cv_output/fold_*'), emit: fold_dirs
+    tuple val(meta), path('*_emissions.csv'), optional: true, emit: emissions
     path "versions.yml", emit: versions, topic: 'versions'
     when:
     task.ext.when == null || task.ext.when
 
     script:
     def args = task.ext.args ?: ''
+    // Same option builder as SIEVE_TRAIN_SINGLE, so both modes train with the
+    // same resolved hyperparameters.
+    def trainParamMap = train_params instanceof Map ? train_params : [:]
+    def trainParamArgs = trainParamMap
+        .findAll { key, value ->
+            value != null && !(key.toString() in ['run_id', 'stage', 'level', 'annotation_level'])
+        }
+        .collect { key, value ->
+            def cliKey = key.toString().replaceAll('_', '-')
+            def cliValue = value instanceof String ? "\"${value}\"" : value.toString()
+            "--${cliKey} ${cliValue}"
+        }
+        .join(' ')
+    // PC covariates (PC-adjusted design); --num-pcs comes from train_params.
+    def pcArgs = pc_map ? "--pc-map ${pc_map}" : ''
     """
     mkdir -p cv_output
-
-    # Unpack best_params YAML into individual CLI flags
-    # Skip keys already passed explicitly (level, annotation_level)
-    PARAM_FLAGS=\$(awk -F': ' '
-        /^[[:space:]]*#/ {next}
-        /^[[:space:]]*\$/ {next}
-        NF>=2 {
-            key=\$1; gsub(/^[[:space:]]+|[[:space:]]+\$/, "", key)
-            val=\$2; gsub(/^[[:space:]]+|[[:space:]]+\$/, "", val)
-            if (key == "level" || key == "annotation_level") next
-            gsub(/_/, "-", key)
-            printf "--%s %s ", key, val
-        }
-    ' ${best_params})
 
     sieve-train \
         --preprocessed-data ${preprocessed} \
         --sex-map ${sex_map} \
         --output-dir cv_output \
+        --experiment-name cv_run \
         --level ${level} \
         --cv ${cv_folds} \
-        \${PARAM_FLAGS} \
+        ${pcArgs} \
+        ${trainParamArgs} \
         ${args}
 
-    if ! find cv_output -maxdepth 1 -type d -name 'fold_*' | grep -q .; then
-        mkdir -p cv_output/fold_1
-        cfg_candidate=\$(find cv_output -maxdepth 3 -type f \\( -name 'config.yaml' -o -name '*config*.yaml' \\) | head -n 1 || true)
-        model_candidate=\$(find cv_output -maxdepth 5 -type f \\( -name 'best_model.pt' -o -name '*.pt' \\) | head -n 1 || true)
-        metric_candidate=\$(find cv_output -maxdepth 3 -type f \\( -name 'fold_info.yaml' -o -name 'results.yaml' -o -name '*metrics*.yaml' \\) | head -n 1 || true)
-
-        [[ -n "\${cfg_candidate}" ]] && cp "\${cfg_candidate}" cv_output/fold_1/config.yaml || cp ${best_params} cv_output/fold_1/config.yaml
-        [[ -n "\${model_candidate}" ]] && cp "\${model_candidate}" cv_output/fold_1/best_model.pt || touch cv_output/fold_1/best_model.pt
-        if [[ -n "\${metric_candidate}" ]]; then
-            cp "\${metric_candidate}" cv_output/fold_1/fold_info.yaml
-        else
-            cat <<'EOF_FOLD_INFO' > cv_output/fold_1/fold_info.yaml
-metrics:
-  auc: 0.0
-  accuracy: 0.0
-  loss: 9999
-EOF_FOLD_INFO
-        fi
+    # sieve-train writes cv_output/cv_run/fold_<i>; the fold directories are
+    # moved up one level, where SIEVE_SELECT_BEST_CHECKPOINT compares them.
+    if ! compgen -G "cv_output/cv_run/fold_*" > /dev/null; then
+        echo "ERROR: sieve-train wrote no fold directories under cv_output/cv_run" >&2
+        exit 1
     fi
+    mv cv_output/cv_run/fold_* cv_output/
 
-    if [[ ! -f cv_results.yaml ]]; then
-        cv_results_candidate=\$(find cv_output -maxdepth 3 -type f \\( -name 'cv_results.yaml' -o -name '*cv*results*.yaml' \\) | head -n 1 || true)
-        if [[ -n "\${cv_results_candidate}" ]]; then
-            cp "\${cv_results_candidate}" cv_results.yaml
-        else
-            cat <<'EOF_CV_RESULTS' > cv_results.yaml
-n_folds: ${cv_folds}
-metric_priority:
-  - auc
-  - accuracy
-  - loss
-EOF_CV_RESULTS
-        fi
+    [[ -f cv_output/cv_run/cv_results.yaml ]] || { echo "ERROR: Missing cv_output/cv_run/cv_results.yaml" >&2; exit 1; }
+    cp cv_output/cv_run/cv_results.yaml cv_results.yaml
+
+    # CodeCarbon energy and emissions of the cross-validation run.
+    if [[ -f cv_output/cv_run/co2footprint/emissions.csv ]]; then
+        cp cv_output/cv_run/co2footprint/emissions.csv ${meta.run_id ?: 'cv'}_emissions.csv
     fi
 
     sieve_version=\$(sieve-train --version 2>/dev/null | head -n 1 || echo "unknown")
@@ -88,7 +73,11 @@ END_VERSIONS
     """
 
     stub:
+    def pcArgsStub = pc_map ? "--pc-map ${pc_map}" : ''
+    def argsStub = task.ext.args ?: ''
     """
+    # sieve-train extra options: ${argsStub}
+    # sieve-train PC options: ${pcArgsStub}
     mkdir -p cv_output
 
     for i in \$(seq 1 ${cv_folds}); do
@@ -121,6 +110,8 @@ metric_priority:
   - accuracy
   - loss
 EOF_CV_RESULTS
+
+    touch ${meta.run_id ?: 'cv'}_emissions.csv
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

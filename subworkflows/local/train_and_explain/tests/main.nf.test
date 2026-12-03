@@ -19,8 +19,7 @@ nextflow_workflow {
 input[0] = channel.of([ id: 'cohort' ])
 input[1] = channel.of(tuple('cohort', file("${projectDir}/assets/testdata/small_reprocessed_test.pt", checkIfExists: true)))
 input[2] = channel.of(tuple('cohort', file("${projectDir}/assets/testdata/sex_map.tsv", checkIfExists: true)))
-input[3] = channel.of(tuple('cohort', file("${projectDir}/assets/testdata/test_model/L3_run/config.yaml", checkIfExists: true)))
-input[4] = channel.of(tuple('cohort', [
+input[3] = channel.of(tuple('cohort', [
     lr: 0.0001,
     lambda_attr: 0.1,
     latent_dim: 32,
@@ -36,6 +35,7 @@ input[4] = channel.of(tuple('cohort', [
     device: 'cuda',
     early_stopping: 10
 ]))
+input[4] = channel.value(tuple('cohort', []))
                 """
             }
         }

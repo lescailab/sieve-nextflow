@@ -149,6 +149,8 @@ def validateSieveArguments(
     // Fixed-training-params: all-or-none.
     validateFixedTrainingParams(pipelineParams, fail)
 
+    validatePcDesign(pipelineParams, vcf, preprocessedData, sexMap, genomeBuild, selectedSteps, logHandle, fail)
+
     // CV folds: <=1 means single-training mode.
     if (cvFolds != null) {
         def foldsInt
@@ -173,11 +175,13 @@ def validateSieveArguments(
         }
     }
 
-    // Source-of-best-params precedence info (best_checkpoint > best_params > fixed params > grid).
+    // Hyperparameter sources: a provided checkpoint is used as the main model; a
+    // --best_params file replaces the grid search; values given at launch
+    // override the file in every model the run trains.
     if (bestCheckpoint && (bestParams || hasFixedTrainingParams(pipelineParams))) {
-        logHandle?.warn('--best_checkpoint takes precedence over --best_params and fixed --train_lr/--train_lambda_attr/--train_latent_dim, which will be ignored for the main model.')
+        logHandle?.warn('--best_checkpoint is used as the main model; --best_params and --train_* values apply only to the models this run trains (null, ablation).')
     } else if (bestParams && hasFixedTrainingParams(pipelineParams)) {
-        logHandle?.warn('--best_params takes precedence over fixed --train_lr/--train_lambda_attr/--train_latent_dim, which will be ignored.')
+        logHandle?.warn('--train_lr/--train_lambda_attr/--train_latent_dim given at launch override the values in --best_params.')
     }
 
     def targetSex = selectedSteps.contains('sex')
@@ -294,6 +298,70 @@ def validateSieveArguments(
     }
 }
 
+// The run is PC-adjusted when PCs are computed (run_pca) or given (pc_map):
+// PCs are then covariates of every model and the null is permuted within
+// PC-propensity strata. Otherwise no step uses PCs and the null is unrestricted.
+def usesPcs(pipelineParams) {
+    return (pipelineParams.run_pca || pipelineParams.pc_map) as boolean
+}
+
+def effectiveNumPcs(pipelineParams) {
+    return usesPcs(pipelineParams) ? (pipelineParams.num_pcs as Integer) : 0
+}
+
+def validatePcDesign(pipelineParams, vcf, preprocessedData, sexMap, genomeBuild, selectedSteps, logHandle, failFn) {
+    def p = pipelineParams
+    def fail = failFn ?: { message -> throw new IllegalArgumentException(message) }
+
+    if (p.run_pca && p.pc_map) {
+        fail.call('--run_pca and --pc_map are alternatives: give --pc_map with --run_pca false to use a PC table already computed, or leave --pc_map unset to compute it from --vcf.')
+    }
+
+    if (usesPcs(p)) {
+        def numPcs = p.num_pcs != null ? (p.num_pcs as Integer) : 0
+        if (numPcs <= 0) {
+            fail.call("The run is PC-adjusted (--run_pca or --pc_map) and needs --num_pcs > 0, got ${p.num_pcs}.")
+        }
+        if (p.run_pca) {
+            if (!vcf) {
+                fail.call('--run_pca computes the PCs from --vcf with PLINK2 and cannot use a tensor. For a run starting from --preprocessed_data, give --pc_map with the PC table and --run_pca false.')
+            }
+            if (numPcs > (p.pca_n_pcs as Integer)) {
+                fail.call("--num_pcs ${numPcs} exceeds --pca_n_pcs ${p.pca_n_pcs}, the number of PCs computed.")
+            }
+            if (p.pca_lrld_file) {
+                assertExistingFile(p.pca_lrld_file, '--pca_lrld_file', fail)
+            } else if (genomeBuild != 'GRCh37') {
+                fail.call("The built-in long-range LD regions are GRCh37 coordinates. For --genome_build ${genomeBuild}, give --pca_lrld_file with regions in that build (bed1: chromosome, start, end, name).")
+            }
+        }
+        if (p.pc_map) {
+            assertExistingFile(p.pc_map, '--pc_map', fail)
+        }
+    } else if (p.num_pcs != null && (p.num_pcs as Integer) > 0) {
+        logHandle?.info("Unadjusted design (--run_pca false, no --pc_map): no PC covariates; --num_pcs ${p.num_pcs} is not used.")
+    }
+
+    if (p.null_data) {
+        assertExistingFile(p.null_data, '--null_data', fail)
+        if (!p.null_data.toString().endsWith('.pt')) {
+            fail.call('The --null_data input must end with .pt')
+        }
+        if (p.run_pca) {
+            fail.call('A provided --null_data must be checked against the PC table it was stratified on: give that table with --pc_map and --run_pca false.')
+        }
+    }
+
+    if (p.null_n_strata == null || (p.null_n_strata as Integer) < 2) {
+        fail.call("--null_n_strata must be at least 2, got ${p.null_n_strata}.")
+    }
+
+    def needsModels = ['grid', 'cv', 'explain', 'null', 'ablation', 'epistasis', 'validation'].any { step -> step in selectedSteps }
+    if (preprocessedData && !vcf && !sexMap && needsModels) {
+        fail.call('A run starting from --preprocessed_data without --vcf needs --sex_map: sex inference reads the VCF.')
+    }
+}
+
 def hasFixedTrainingParams(pipelineParams) {
     if (pipelineParams == null) {
         return false
@@ -346,6 +414,91 @@ def renderParamsAsYaml(paramsMap) {
     return yaml.dumpAsMap(serializable)
 }
 
+// Built-in values for the sieve-train options the pipeline always sets. They
+// apply only where neither the --best_params file nor a launch parameter gives
+// a value: a value passed at launch is an explicit choice and overrides the
+// file, and the file overrides these built-in values.
+def trainingDefaults() {
+    return [
+        epochs: 100,
+        batch_size: 16,
+        chunk_size: 3000,
+        chunk_overlap: 0,
+        aggregation_method: 'mean',
+        gradient_accumulation_steps: 4,
+        gradient_clip: 1.0,
+        seed: 42,
+        device: 'cuda',
+        early_stopping: 10,
+        hidden_dim: 64,
+        num_attention_layers: 1,
+        class_weighting: 'auto',
+    ]
+}
+
+// Training options given explicitly at launch (train_* parameters left null are absent).
+def launchTrainingParams(pipelineParams) {
+    def p = pipelineParams
+    def launch = [
+        epochs: p.train_epochs != null ? (p.train_epochs as Integer) : null,
+        batch_size: p.train_batch_size != null ? (p.train_batch_size as Integer) : null,
+        chunk_size: p.train_chunk_size != null ? (p.train_chunk_size as Integer) : null,
+        chunk_overlap: p.train_chunk_overlap != null ? (p.train_chunk_overlap as Integer) : null,
+        aggregation_method: p.train_aggregation_method,
+        gradient_accumulation_steps: p.train_gradient_accumulation_steps != null ? (p.train_gradient_accumulation_steps as Integer) : null,
+        gradient_clip: p.train_gradient_clip != null ? (p.train_gradient_clip as Double) : null,
+        seed: p.train_seed != null ? (p.train_seed as Integer) : null,
+        device: p.train_device,
+        early_stopping: p.train_early_stopping != null ? (p.train_early_stopping as Integer) : null,
+        hidden_dim: p.train_hidden_dim != null ? (p.train_hidden_dim as Integer) : null,
+        num_attention_layers: p.train_num_attention_layers != null ? (p.train_num_attention_layers as Integer) : null,
+        class_weighting: p.train_class_weighting,
+        lr: p.train_lr != null ? (p.train_lr as Double) : null,
+        lambda_attr: p.train_lambda_attr != null ? (p.train_lambda_attr as Double) : null,
+        latent_dim: p.train_latent_dim != null ? (p.train_latent_dim as Integer) : null,
+        num_heads: p.train_num_heads != null ? (p.train_num_heads as Integer) : null,
+        classifier_type: p.train_classifier_type,
+    ]
+    return launch.findAll { _key, value -> value != null }
+}
+
+// Keys explored by the grid search. In grid mode the grid value of these keys
+// is the one under test, so a launch value does not replace it.
+def gridSearchKeys() {
+    return ['lr', 'lambda_attr', 'latent_dim', 'hidden_dim', 'num_attention_layers']
+}
+
+// Final training options: built-in values, then the file, then launch values.
+// Population-structure settings come only from the pipeline parameters, never
+// from a file, so every step of a run shares the design chosen at launch.
+def resolveTrainingParams(fileParams, pipelineParams, excludeLaunchKeys = []) {
+    def resolved = new java.util.LinkedHashMap(trainingDefaults())
+    resolved.putAll(fileParams instanceof Map ? fileParams : [:])
+    launchTrainingParams(pipelineParams).each { key, value ->
+        if (!(key in excludeLaunchKeys)) {
+            resolved.put(key, value)
+        }
+    }
+    resolved.put('num_pcs', effectiveNumPcs(pipelineParams))
+    return resolved
+}
+
+// Value of one top-level key (or of hyperparameters.<key>) in a YAML file; null if absent.
+def readYamlValue(configPath, key) {
+    def yaml = new org.yaml.snakeyaml.Yaml()
+    def parsed = null
+    java.nio.file.Files.newInputStream(asNioPath(configPath)).withCloseable { inputStream ->
+        parsed = yaml.load(inputStream)
+    }
+    if (!(parsed instanceof Map)) {
+        return null
+    }
+    if (parsed.containsKey(key)) {
+        return parsed[key]
+    }
+    return parsed.hyperparameters instanceof Map ? parsed.hyperparameters[key] : null
+}
+
 def extractTrainingParams(configPath) {
     def allowedKeys = [
         'epochs',
@@ -366,11 +519,8 @@ def extractTrainingParams(configPath) {
         'annotation_level',
         'num_heads',
         'num_workers',
-        'max_variants_per_batch',
         'classifier_type',
         'class_weighting',
-        'pc_map',
-        'num_pcs',
     ] as Set
 
     def yaml = new org.yaml.snakeyaml.Yaml()

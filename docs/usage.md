@@ -72,6 +72,8 @@ These inputs skip upstream work when the selected steps can be satisfied from ex
 | --- | --- | --- |
 | `--preprocessed_data` | `.pt` | Skips VCF preprocessing. |
 | `--best_params` | `.yaml` or `.yml` | Skips internal hyperparameter grid search. |
+| `--pc_map` | `.tsv` | Skips PCA; makes the run PC-adjusted. |
+| `--null_data` | `.pt` | Skips null creation, after the design check. |
 | `--best_checkpoint` with `--checkpoint_config` | `.pt` plus `.yaml` or `.yml` | Skips CV checkpoint training and selection. Both parameters are required together. |
 
 Example using downstream artefacts:
@@ -86,6 +88,96 @@ nextflow run lescailab/sieve-nextflow \
   --checkpoint_config /path/to/config.yaml \
   --outdir results
 ```
+
+## Population structure and the null
+
+A run has one of two designs, fixed at launch and applied to every step.
+
+- **PC-adjusted** (`--run_pca true`, the default, or `--pc_map`): principal components enter every training and explanation step as covariates, and the null dataset is permuted within strata of PC-based case propensity.
+- **Unadjusted** (`--run_pca false` and no `--pc_map`): no step uses PCs, and the null is permuted without restriction.
+
+No separate switch controls the null permutation, so the null always follows the covariates.
+
+### PC source
+
+With `--run_pca true` the pipeline computes the PCs from `--vcf` with PLINK2 2.0.0a6.9 (`PLINK2_EXOME_PCA`):
+
+1. Import of autosomal biallelic ACGT SNVs, duplicate variant IDs removed.
+2. Variant QC: `--geno 0.02 --maf 0.05 --hwe 1e-6 midp keep-fewhet`, excluding long-range LD regions (Anderson et al. 2010; Price et al. 2008).
+3. Sample QC in a separate pass: `--mind 0.05`; the step stops if more than 20% of samples are removed.
+4. LD pruning: `--indep-pairwise 50 5 0.2`.
+5. Relatedness: `--king-cutoff 0.0884`.
+6. PCA on the unrelated samples: `--pca 20 allele-wts` (`approx` above 5000 samples).
+7. Projection of every sample, related ones included, with `--score ... variance-standardize`.
+
+`SIEVE_PC_TABLE` turns the projection into the table read by `--pc-map`: columns `sample_id`, `PC1`, ..., each PC centred and scaled to unit sample standard deviation, first `--num_pcs` columns kept. The thresholds are `--pca_maf`, `--pca_geno`, `--pca_mind` and `--pca_r2`. The built-in long-range LD list is in GRCh37 coordinates; other builds require `--pca_lrld_file`.
+
+With `--pc_map` the pipeline uses a table already computed, in the same format. `--run_pca` must then be `false`.
+
+### Inputs allowed
+
+| Start | PC source | Null | Allowed |
+| --- | --- | --- | --- |
+| `--vcf` | `--run_pca true` | created by the pipeline | yes |
+| `--vcf` | `--pc_map` | created by the pipeline, or `--null_data` | yes |
+| `--vcf` | none | created by the pipeline, or `--null_data` | yes |
+| `--preprocessed_data` | `--pc_map` | created by the pipeline, or `--null_data` | yes |
+| `--preprocessed_data` | none | created by the pipeline, or `--null_data` | yes |
+| `--preprocessed_data` | `--run_pca true` | any | no: PLINK2 reads the VCF, not the tensor |
+| any | `--run_pca true` | `--null_data` | no: a provided null is checked against the PC table it was stratified on |
+| any | `--run_pca true` and `--pc_map` | any | no |
+
+A run that starts from `--preprocessed_data` without `--vcf` also needs `--sex_map`, since sex inference reads the VCF.
+
+### Provided null tensor
+
+`--null_data` takes a null written by `sieve-create-null-baseline`. Before null training, `SIEVE_CHECK_NULL_DESIGN` stops the run unless:
+
+- the file is a null baseline (`_null_baseline_metadata.is_null_baseline`);
+- its sample IDs, their order and the case count equal those of the real tensor;
+- in a PC-adjusted run, it was permuted within PC strata with `--num_pcs` PCs from the same `--pc_map` file (SHA-256 match);
+- in an unadjusted run, it was permuted without restriction.
+
+`null_design_check.tsv` lists each condition with the required and found values. With a provided null, `--null_seed` and `--null_n_strata` do not apply.
+
+### Tensor-only route
+
+The VCF can stay on the machine where it was produced. Run the `preprocess` step there with `--run_pca true` to obtain the tensor, the PC table and the sex map, then create the stratified null from the tensor:
+
+```bash
+sieve-create-null-baseline \
+  --input preprocessed.pt \
+  --output preprocessed_NULL.pt \
+  --stratify-pc-map pc_map.tsv \
+  --stratify-num-pcs 10 \
+  --n-strata 10
+```
+
+Copy only `preprocessed.pt`, `preprocessed_NULL.pt`, `pc_map.tsv` and `sample_sex.tsv` to remote storage, and start the remote run from them:
+
+```bash
+nextflow run lescailab/sieve-nextflow \
+  -profile docker,gpu \
+  --preprocessed_data <BUCKET>/preprocessed.pt \
+  --null_data <BUCKET>/preprocessed_NULL.pt \
+  --pc_map <BUCKET>/pc_map.tsv \
+  --num_pcs 10 \
+  --run_pca false \
+  --sex_map <BUCKET>/sample_sex.tsv \
+  --outdir <BUCKET>/results
+```
+
+## Training hyperparameters
+
+The hyperparameters come from one of three sources:
+
+1. a file given with `--best_params`, such as the `config.yaml` written by `sieve-train`; the grid search is skipped;
+2. `--train_lr`, `--train_lambda_attr` and `--train_latent_dim` together; the grid search is skipped;
+3. otherwise the grid search, followed by selection of the best run.
+
+A `--train_*` value given at launch overrides the file, and the file overrides the built-in defaults listed in the parameter tables. Run-specific keys in the file (paths, `cv`, `level`, `experiment_name`, `output_dir`) are ignored. PC settings come only from the pipeline parameters: `pc_map` and `num_pcs` in the file are not used.
+
+With cross-validation, the null model trains on the train and validation partition of the selected fold (`--null_use_best_fold_split true`), so real and null models differ only in the labels. Without cross-validation the null uses a random split set by `--val_split`.
 
 ## Step selection
 
@@ -211,12 +303,18 @@ See the framework [command reference for `sieve-explain`](https://lescailab.gith
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `--pc_map` | string or null | Not set | Optional TSV with `sample_id`, `PC1`, `PC2`, ... for population-structure adjustment. Shared between `sieve-train` and `sieve-explain`. |
-| `--num_pcs` | integer | `0` | Number of principal components from `--pc_map` to use as covariates. |
+| `--run_pca` | boolean | `true` | Compute PCs from `--vcf` with PLINK2; makes the run PC-adjusted. |
+| `--pc_map` | string or null | Not set | PC table already computed (`sample_id`, `PC1`, `PC2`, ...), used with `--run_pca false`; makes the run PC-adjusted. |
+| `--num_pcs` | integer | `10` | PCs used as covariates and for the null strata in a PC-adjusted run. |
+| `--pca_n_pcs` | integer | `20` | PCs computed by PLINK2. |
+| `--pca_maf`, `--pca_geno`, `--pca_mind`, `--pca_r2` | number | `0.05`, `0.02`, `0.05`, `0.2` | PCA variant QC, sample QC and LD-pruning thresholds. |
+| `--pca_lrld_file` | string or null | Not set | Long-range LD regions for builds other than GRCh37. |
+| `--null_data` | string or null | Not set | Null tensor to use instead of creating one; checked against the real tensor and the design. |
+| `--null_n_strata` | integer | `10` | PC-propensity strata of the null permutation. |
 | `--chrx_include_sex_chroms` | boolean | `false` | Include sex chromosomes in the corrected output of `sieve-correct-chrx-bias` (`--include-sex-chroms`). |
 | `--compare_exclude_sex_chroms` | boolean | `false` | Drop sex-chromosome variants in `sieve-compare-attributions` (`--exclude-sex-chroms`). |
 
-`--pc_map` and `--num_pcs` supply population-structure covariates to training and explanation. The framework [command reference](https://lescailab.github.io/sieve-project/command-reference/) describes how those covariates enter the model.
+The PC table reaches every training, explanation and null-creation step. The framework [command reference](https://lescailab.github.io/sieve-project/command-reference/) describes how the covariates enter the model.
 
 Optional validation resources:
 

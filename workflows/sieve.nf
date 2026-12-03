@@ -4,6 +4,7 @@
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 include { PREPROCESS        } from '../subworkflows/local/preprocess/main'
+include { RESOLVE_TRAINING_PARAMS } from '../subworkflows/local/resolve_training_params/main'
 include { TRAIN_AND_EXPLAIN } from '../subworkflows/local/train_and_explain/main'
 include { ABLATION          } from '../subworkflows/local/ablation/main'
 include { EPISTASIS         } from '../subworkflows/local/epistasis/main'
@@ -38,6 +39,8 @@ workflow SIEVE {
 
     def needExplain = targetExplain || targetEpistasis || targetValidation || targetNull
     def needBestCheckpoint = selectedSteps.contains('cv') || needExplain
+    def useProvidedBestCheckpoint = (params.best_checkpoint && params.checkpoint_config) as boolean
+    def needBestParams = selectedSteps.contains('grid') || targetAblation || targetNull || (needBestCheckpoint && !useProvidedBestCheckpoint)
 
     //
     // SUBWORKFLOW: Preprocess — sex map, preprocessed data, grid search, best params, reference databases
@@ -45,6 +48,26 @@ workflow SIEVE {
     PREPROCESS(ch_selection_meta)
     ch_versions = ch_versions.mix(PREPROCESS.out.versions)
     ch_plot_sources = ch_plot_sources.mix(PREPROCESS.out.plot_sources)
+
+    //
+    // SUBWORKFLOW: Training hyperparameters — provided file, fixed values or grid search
+    //
+    ch_best_params_map_keyed = channel.empty()
+    ch_published_co2 = channel.empty()
+    ch_published_null_dataset = channel.empty()
+
+    if (needBestParams) {
+        RESOLVE_TRAINING_PARAMS(
+            ch_selection_meta,
+            PREPROCESS.out.preprocessed_keyed,
+            PREPROCESS.out.sex_map_keyed,
+            PREPROCESS.out.pc_map_keyed
+        )
+        ch_versions = ch_versions.mix(RESOLVE_TRAINING_PARAMS.out.versions)
+        ch_plot_sources = ch_plot_sources.mix(RESOLVE_TRAINING_PARAMS.out.plot_sources)
+        ch_published_co2 = ch_published_co2.mix(RESOLVE_TRAINING_PARAMS.out.published_co2)
+        ch_best_params_map_keyed = RESOLVE_TRAINING_PARAMS.out.best_params_map_keyed
+    }
 
     //
     // SUBWORKFLOW: Train and explain — CV training, best checkpoint, explainability, null baseline comparison
@@ -71,13 +94,15 @@ workflow SIEVE {
             ch_selection_meta,
             PREPROCESS.out.preprocessed_keyed,
             PREPROCESS.out.sex_map_keyed,
-            PREPROCESS.out.best_params_path_keyed,
-            PREPROCESS.out.best_params_map_keyed
+            ch_best_params_map_keyed,
+            PREPROCESS.out.pc_map_keyed
         )
         ch_versions = ch_versions.mix(TRAIN_AND_EXPLAIN.out.versions)
         ch_plot_sources = ch_plot_sources.mix(TRAIN_AND_EXPLAIN.out.plot_sources)
         ch_published_best_model = TRAIN_AND_EXPLAIN.out.published_best_model
         ch_published_cv_folds = TRAIN_AND_EXPLAIN.out.published_cv_folds
+        ch_published_co2 = ch_published_co2.mix(TRAIN_AND_EXPLAIN.out.published_co2)
+        ch_published_null_dataset = TRAIN_AND_EXPLAIN.out.published_null_dataset
         ch_published_explainability_best = TRAIN_AND_EXPLAIN.out.published_explainability_best
         ch_published_null_model = TRAIN_AND_EXPLAIN.out.published_null_model
         ch_published_null_attributions = TRAIN_AND_EXPLAIN.out.published_null_attributions
@@ -144,12 +169,14 @@ workflow SIEVE {
             ch_selection_meta,
             PREPROCESS.out.preprocessed_keyed,
             PREPROCESS.out.sex_map_keyed,
-            PREPROCESS.out.best_params_map_keyed,
-            ch_null_preprocessed_keyed
+            ch_best_params_map_keyed,
+            ch_null_preprocessed_keyed,
+            PREPROCESS.out.pc_map_keyed
         )
         ch_versions = ch_versions.mix(ABLATION.out.versions)
         ch_plot_sources = ch_plot_sources.mix(ABLATION.out.plot_sources)
         ch_published_ablation_comparison = ABLATION.out.published_ablation_comparison
+        ch_published_co2 = ch_published_co2.mix(ABLATION.out.published_co2)
 
         // Split per-level channels by meta.level for publishing
         ch_ablation_training_l0 = ABLATION.out.ablation_training_per_level.filter { meta, _d -> meta.level == 'L0' }.map { _meta, d -> d }
@@ -263,8 +290,14 @@ workflow SIEVE {
         preprocessed_file
     }
 
+    ch_published_pc_map = PREPROCESS.out.pc_map.map { _meta, pc_map_file -> pc_map_file }
+
     emit:
     sex_map                             = ch_published_sex_map
+    pc_map                              = ch_published_pc_map
+    pca_outputs                         = PREPROCESS.out.pca_outputs
+    co2_emissions                       = ch_published_co2
+    null_dataset                        = ch_published_null_dataset
     preprocessed_dataset                = ch_published_preprocessed
     real_training                       = ch_published_best_model
     real_cv_folds                       = ch_published_cv_folds

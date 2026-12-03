@@ -33,6 +33,10 @@ workflow NFCORE_SIEVE {
 
     emit:
     sex_map                          = SIEVE.out.sex_map
+    pc_map                           = SIEVE.out.pc_map
+    pca_outputs                      = SIEVE.out.pca_outputs
+    co2_emissions                    = SIEVE.out.co2_emissions
+    null_dataset                     = SIEVE.out.null_dataset
     preprocessed_dataset             = SIEVE.out.preprocessed_dataset
     real_training                    = SIEVE.out.real_training
     real_cv_folds                    = SIEVE.out.real_cv_folds
@@ -158,6 +162,10 @@ workflow {
 
     publish:
     sex_map                          = NFCORE_SIEVE.out.sex_map
+    pc_map                           = NFCORE_SIEVE.out.pc_map
+    pca_outputs                      = NFCORE_SIEVE.out.pca_outputs
+    co2_emissions                    = NFCORE_SIEVE.out.co2_emissions
+    null_dataset                     = NFCORE_SIEVE.out.null_dataset
     preprocessed_dataset             = NFCORE_SIEVE.out.preprocessed_dataset
     real_training                    = NFCORE_SIEVE.out.real_training
     real_cv_folds                    = NFCORE_SIEVE.out.real_cv_folds
@@ -219,6 +227,10 @@ workflow {
 
 output {
     sex_map                          { path "${params.cohort_id}/data" }
+    pc_map                           { path "${params.cohort_id}/data" }
+    pca_outputs                      { path "${params.cohort_id}/data/pca" }
+    co2_emissions                    { path "${params.cohort_id}/co2" }
+    null_dataset                     { path "${params.cohort_id}/null_baselines/L3/null_dataset" }
     preprocessed_dataset             { path "${params.cohort_id}/data" }
 
     real_training                    { path "${params.cohort_id}/real_experiments/L3/training" }

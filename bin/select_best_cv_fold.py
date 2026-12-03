@@ -77,6 +77,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--out-best-config", default="best_fold_config.yaml")
     parser.add_argument("--out-best-fold-id", default="best_fold_id.txt")
     parser.add_argument("--out-summary", default="cv_folds_summary.tsv")
+    parser.add_argument(
+        "--out-best-fold-info",
+        default=None,
+        help="Copy the selected fold's fold_info.yaml (its train/validation partition) here",
+    )
     return parser.parse_args()
 
 
@@ -258,6 +263,12 @@ def main() -> int:
     )
 
     best = rows_sorted[0]
+
+    if args.out_best_fold_info:
+        fold_info = pathlib.Path(best["checkpoint_path"]).parent / "fold_info.yaml"
+        if not fold_info.is_file():
+            raise SystemExit(f"Selected fold {best['fold_id']} has no fold_info.yaml")
+        shutil.copyfile(fold_info, args.out_best_fold_info)
 
     shutil.copyfile(best["checkpoint_path"], args.out_best_checkpoint)
     shutil.copyfile(best["config_path"], args.out_best_config)

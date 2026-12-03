@@ -15,14 +15,16 @@ include { SIEVE_CORRECT_CHRX_BIAS as SIEVE_CORRECT_CHRX_BIAS_ABL       } from '.
 include { SIEVE_PLOT_ABLATION_COMPARISON                               } from '../../../modules/local/sieve/plot_ablation_comparison/main'
 include { SIEVE_GENERATE_GENE_LIST                                     } from '../../../modules/local/sieve/generate_gene_list/main'
 
+include { effectiveNumPcs } from '../../../lib/sieve_helpers'
 workflow ABLATION {
 
     take:
     ch_selection_meta          // channel: val([id: cohort_id])
     ch_preprocessed_keyed      // channel: [ val(cohort_id), path(preprocessed) ]
     ch_sex_map_keyed           // channel: [ val(cohort_id), path(sex_map) ]
-    ch_best_params_map_keyed   // channel: [ val(cohort_id), val(params_map) ]
+    ch_best_params_map_keyed   // channel: [ val(cohort_id), val(resolved training params) ]
     ch_null_preprocessed_keyed // channel: [ val(cohort_id), path(preprocessed_null) ]
+    ch_pc_map_keyed            // channel: [ val(cohort_id), path(pc_map) or [] ]
 
     main:
 
@@ -30,25 +32,7 @@ workflow ABLATION {
     ch_plot_sources = channel.empty()
 
     def cohortMeta = [id: params.cohort_id ?: 'cohort']
-
-    def baseTrainingParams = [
-        epochs: params.train_epochs as Integer,
-        batch_size: params.train_batch_size as Integer,
-        chunk_size: params.train_chunk_size as Integer,
-        chunk_overlap: params.train_chunk_overlap as Integer,
-        aggregation_method: params.train_aggregation_method,
-        gradient_accumulation_steps: params.train_gradient_accumulation_steps as Integer,
-        gradient_clip: params.train_gradient_clip as Double,
-        seed: params.train_seed as Integer,
-        device: params.train_device,
-        early_stopping: params.train_early_stopping as Integer,
-        hidden_dim: params.train_hidden_dim as Integer,
-        num_attention_layers: params.train_num_attention_layers as Integer,
-        num_heads: params.train_num_heads != null ? (params.train_num_heads as Integer) : null,
-        classifier_type: params.train_classifier_type,
-        class_weighting: params.train_class_weighting,
-        num_pcs: params.num_pcs != null ? (params.num_pcs as Integer) : null,
-    ].findAll { _key, value -> value != null }
+    def numPcs = effectiveNumPcs(params)
 
     ch_ablation_specs = channel
         .fromList(['L0', 'L1', 'L2', 'L3'])
@@ -69,15 +53,16 @@ workflow ABLATION {
         .combine(ch_preprocessed_keyed, by: 0)
         .combine(ch_sex_map_keyed, by: 0)
         .combine(ch_best_params_map_keyed, by: 0)
-        .map { _key, meta, level, val_split, preprocessed, sex_map, best_params_map ->
-            def ablationParams = new LinkedHashMap(baseTrainingParams)
-            ablationParams.putAll(best_params_map instanceof Map ? best_params_map : [:])
+        .combine(ch_pc_map_keyed, by: 0)
+        .map { _key, meta, level, val_split, preprocessed, sex_map, best_params_map, pc_map ->
+            def ablationParams = new LinkedHashMap(best_params_map)
             ablationParams.put('annotation_level', level)
-            tuple(meta, preprocessed, sex_map, ablationParams, level, val_split)
+            tuple(meta, preprocessed, sex_map, ablationParams, level, val_split, [], pc_map)
         }
 
     SIEVE_TRAIN_SINGLE_ABLATION(ch_ablation_train_input)
     ch_versions = ch_versions.mix(SIEVE_TRAIN_SINGLE_ABLATION.out.versions)
+    ch_published_co2 = SIEVE_TRAIN_SINGLE_ABLATION.out.emissions.map { _meta, emissions -> emissions }
     ch_plot_sources = ch_plot_sources.mix(SIEVE_TRAIN_SINGLE_ABLATION.out.selection_payload.map { _meta, run_dir -> run_dir })
 
     // Metrics comparison across levels
@@ -96,19 +81,23 @@ workflow ABLATION {
         .map { meta, _results, config, checkpoint ->
             tuple(meta, checkpoint, config)
         }
-        .combine(ch_preprocessed_keyed.map { _cohort_id, preprocessed -> preprocessed })
-        .map { meta, checkpoint, config, preprocessed ->
+        .combine(ch_preprocessed_keyed.join(ch_pc_map_keyed, by: 0).join(ch_sex_map_keyed, by: 0).map { _cohort_id, preprocessed, pc_map, sex_map -> tuple(preprocessed, pc_map, sex_map) })
+        .map { meta, checkpoint, config, preprocessed, pc_map, sex_map ->
             tuple(
                 [id: meta.id, run_id: "explain_ablation_${meta.level}", stage: 'ablation', level: meta.level],
                 checkpoint,
                 config,
                 preprocessed,
-                false
+                false,
+                pc_map,
+                numPcs,
+                sex_map
             )
         }
 
     SIEVE_EXPLAIN_ABLATION(ch_ablation_explain_input)
     ch_versions = ch_versions.mix(SIEVE_EXPLAIN_ABLATION.out.versions)
+    ch_published_co2 = ch_published_co2.mix(SIEVE_EXPLAIN_ABLATION.out.emissions.map { _meta, emissions -> emissions })
 
     // -----------------------------------------------------------------------
     // Per-level null training and explainability (reuse null preprocessed data)
@@ -118,9 +107,9 @@ workflow ABLATION {
         .combine(ch_null_preprocessed_keyed, by: 0)
         .combine(ch_sex_map_keyed, by: 0)
         .combine(ch_best_params_map_keyed, by: 0)
-        .map { _key, meta, level, val_split, preprocessed_null, sex_map, best_params_map ->
-            def nullParams = new LinkedHashMap(baseTrainingParams)
-            nullParams.putAll(best_params_map instanceof Map ? best_params_map : [:])
+        .combine(ch_pc_map_keyed, by: 0)
+        .map { _key, meta, level, val_split, preprocessed_null, sex_map, best_params_map, pc_map ->
+            def nullParams = new LinkedHashMap(best_params_map)
             nullParams.put('annotation_level', level)
             tuple(
                 [id: meta.id, run_id: "null_ablation_${level}", stage: 'ablation_null', level: level],
@@ -128,30 +117,37 @@ workflow ABLATION {
                 sex_map,
                 nullParams,
                 level,
-                val_split
+                val_split,
+                [],
+                pc_map
             )
         }
 
     SIEVE_TRAIN_SINGLE_NULL_ABLATION(ch_null_ablation_train_input)
     ch_versions = ch_versions.mix(SIEVE_TRAIN_SINGLE_NULL_ABLATION.out.versions)
+    ch_published_co2 = ch_published_co2.mix(SIEVE_TRAIN_SINGLE_NULL_ABLATION.out.emissions.map { _meta, emissions -> emissions })
 
     ch_null_ablation_explain_input = SIEVE_TRAIN_SINGLE_NULL_ABLATION.out.train_artifacts
         .map { meta, _results, config, checkpoint ->
             tuple(meta, checkpoint, config)
         }
-        .combine(ch_null_preprocessed_keyed.map { _cohort_id, preprocessed_null -> preprocessed_null })
-        .map { meta, checkpoint, config, preprocessed_null ->
+        .combine(ch_null_preprocessed_keyed.join(ch_pc_map_keyed, by: 0).join(ch_sex_map_keyed, by: 0).map { _cohort_id, preprocessed_null, pc_map, sex_map -> tuple(preprocessed_null, pc_map, sex_map) })
+        .map { meta, checkpoint, config, preprocessed_null, pc_map, sex_map ->
             tuple(
                 [id: meta.id, run_id: "explain_null_ablation_${meta.level}", stage: 'ablation_null', level: meta.level],
                 checkpoint,
                 config,
                 preprocessed_null,
-                true
+                true,
+                pc_map,
+                numPcs,
+                sex_map
             )
         }
 
     SIEVE_EXPLAIN_NULL_ABLATION(ch_null_ablation_explain_input)
     ch_versions = ch_versions.mix(SIEVE_EXPLAIN_NULL_ABLATION.out.versions)
+    ch_published_co2 = ch_published_co2.mix(SIEVE_EXPLAIN_NULL_ABLATION.out.emissions.map { _meta, emissions -> emissions })
 
     // -----------------------------------------------------------------------
     // Per-level attribution comparison: real vs null
@@ -306,6 +302,7 @@ workflow ABLATION {
     gene_list_zattr_per_level                   = ch_gene_list_zattr_per_level
     variant_significance_per_level              = ch_variant_significance_per_level
     published_ablation_comparison               = ch_published_ablation_comparison
+    published_co2                               = ch_published_co2
     versions                                    = ch_versions
     plot_sources                                = ch_plot_sources
 }

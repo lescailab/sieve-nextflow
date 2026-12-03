@@ -61,6 +61,8 @@ sieve-infer-sex --vcf <vcf> --output-dir infer_sex_diagnostics --genome-build <b
 | Best parameter file | `--best_params` | Existing `.yaml` or `.yml` | Grid search |
 | Best checkpoint | `--best_checkpoint` | Existing `.pt` | CV checkpoint training and selection |
 | Checkpoint config | `--checkpoint_config` | Existing `.yaml` or `.yml` | Required with `--best_checkpoint` |
+| PC table | `--pc_map` | Existing file | PCA (with `--run_pca false`) |
+| Null tensor | `--null_data` | Existing `.pt`, design check | Null creation |
 
 The validator rejects `--best_checkpoint` without `--checkpoint_config`, and rejects `--checkpoint_config` without `--best_checkpoint`.
 
@@ -77,3 +79,5 @@ If none are supplied, the workflow runs `SIEVE_DOWNLOAD_REFERENCES` to fetch all
 ## Input privacy
 
 Keep real dataset paths, cohort identifiers, and phenotype labels out of committed files. Use placeholders in shared documentation and local parameter files for execution.
+
+A run can start from tensors alone, so the VCF never leaves the machine where it was produced: see "Tensor-only route" in `docs/usage.md`.

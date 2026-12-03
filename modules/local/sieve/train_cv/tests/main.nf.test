@@ -22,7 +22,8 @@ input[0] = [
     file("${projectDir}/assets/testdata/sex_map.tsv", checkIfExists: true),
     file("${projectDir}/assets/testdata/test_model/L3_run/config.yaml", checkIfExists: true),
     'L3',
-    2
+    2,
+    []
 ]
                 """
             }

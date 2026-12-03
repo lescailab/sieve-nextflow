@@ -89,6 +89,44 @@ workflow PREPROCESS {
     }
 
     //
+    // PC table: computed from the VCF with PLINK2 (run_pca), given (pc_map), or
+    // absent in the unadjusted design ([] keeps the channel shape for joins).
+    //
+    ch_pc_map = channel.empty()
+    ch_pca_outputs = channel.empty()
+    ch_pc_map_keyed = channel.value(tuple(cohortMeta.id, []))
+    ch_pca_phenotypes = channel.empty()
+
+    if (usesPcs(params) && needPreprocessed) {
+        if (params.run_pca) {
+            def lrldRegions = file(params.pca_lrld_file ?: "${projectDir}/assets/pca/long_range_ld_grch37.txt", checkIfExists: true)
+
+            PLINK2_EXOME_PCA(
+                channel.fromPath(params.vcf, checkIfExists: true)
+                    .combine(channel.fromPath(params.phenotypes, checkIfExists: true))
+                    .map { vcf, phenotypes -> tuple(cohortMeta, vcf, phenotypes) },
+                lrldRegions,
+                params.pca_n_pcs as Integer
+            )
+            ch_versions = ch_versions.mix(PLINK2_EXOME_PCA.out.versions)
+            ch_pca_outputs = PLINK2_EXOME_PCA.out.pca.map { _meta, eigenval, eigenvec -> [eigenval, eigenvec] }
+                .mix(PLINK2_EXOME_PCA.out.related.map { _meta, related -> related })
+                .mix(PLINK2_EXOME_PCA.out.missingness.map { _meta, missingness -> missingness })
+                .mix(PLINK2_EXOME_PCA.out.logs.map { _meta, logs -> logs })
+                .mix(PLINK2_EXOME_PCA.out.excluded.map { _meta, excluded -> excluded })
+            // Phenotypes without the samples removed by PCA sample QC (identical when none is removed).
+            ch_pca_phenotypes = PLINK2_EXOME_PCA.out.phenotypes
+
+            SIEVE_PC_TABLE(PLINK2_EXOME_PCA.out.sscore, params.num_pcs as Integer)
+            ch_versions = ch_versions.mix(SIEVE_PC_TABLE.out.versions)
+            ch_pc_map = SIEVE_PC_TABLE.out.pc_map
+        } else {
+            ch_pc_map = channel.value(tuple(cohortMeta, file(params.pc_map, checkIfExists: true)))
+        }
+        ch_pc_map_keyed = ch_pc_map.map { meta, pc_map -> tuple(meta.id, pc_map) }
+    }
+
+    //
     // Preprocess: run or use provided
     //
     ch_preprocessed = channel.empty()
@@ -106,9 +144,13 @@ workflow PREPROCESS {
                 .fromPath(params.vcf, checkIfExists: true)
                 .map { vcf -> tuple(cohortMeta, vcf) }
 
-            ch_phenotypes = channel
-                .fromPath(params.phenotypes, checkIfExists: true)
-                .map { phenotypes -> tuple(cohortMeta, phenotypes) }
+            // With --run_pca the phenotype table comes from the PCA step, which stops the
+            // run or leaves out the samples removed by its sample QC.
+            ch_phenotypes = params.run_pca
+                ? ch_pca_phenotypes
+                : channel
+                    .fromPath(params.phenotypes, checkIfExists: true)
+                    .map { phenotypes -> tuple(cohortMeta, phenotypes) }
 
             ch_preprocess_input = ch_vcf_for_preprocess
                 .combine(ch_phenotypes, by: 0)
@@ -128,38 +170,6 @@ workflow PREPROCESS {
 
     ch_preprocessed_keyed = ch_preprocessed.map { meta, preprocessed ->
         tuple(meta.id, preprocessed)
-    }
-
-    //
-    // PC table: computed from the VCF with PLINK2 (run_pca), given (pc_map), or
-    // absent in the unadjusted design ([] keeps the channel shape for joins).
-    //
-    ch_pc_map = channel.empty()
-    ch_pca_outputs = channel.empty()
-    ch_pc_map_keyed = channel.value(tuple(cohortMeta.id, []))
-
-    if (usesPcs(params) && needPreprocessed) {
-        if (params.run_pca) {
-            def lrldRegions = file(params.pca_lrld_file ?: "${projectDir}/assets/pca/long_range_ld_grch37.txt", checkIfExists: true)
-
-            PLINK2_EXOME_PCA(
-                channel.fromPath(params.vcf, checkIfExists: true).map { vcf -> tuple(cohortMeta, vcf) },
-                lrldRegions,
-                params.pca_n_pcs as Integer
-            )
-            ch_versions = ch_versions.mix(PLINK2_EXOME_PCA.out.versions)
-            ch_pca_outputs = PLINK2_EXOME_PCA.out.pca.map { _meta, eigenval, eigenvec -> [eigenval, eigenvec] }
-                .mix(PLINK2_EXOME_PCA.out.related.map { _meta, related -> related })
-                .mix(PLINK2_EXOME_PCA.out.missingness.map { _meta, missingness -> missingness })
-                .mix(PLINK2_EXOME_PCA.out.logs.map { _meta, logs -> logs })
-
-            SIEVE_PC_TABLE(PLINK2_EXOME_PCA.out.sscore, params.num_pcs as Integer)
-            ch_versions = ch_versions.mix(SIEVE_PC_TABLE.out.versions)
-            ch_pc_map = SIEVE_PC_TABLE.out.pc_map
-        } else {
-            ch_pc_map = channel.value(tuple(cohortMeta, file(params.pc_map, checkIfExists: true)))
-        }
-        ch_pc_map_keyed = ch_pc_map.map { meta, pc_map -> tuple(meta.id, pc_map) }
     }
 
     ch_sex_map_keyed = ch_effective_sex_map.map { meta, sex_map ->

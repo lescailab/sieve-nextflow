@@ -4,16 +4,16 @@ Reproducibility comes from pinning the pipeline revision, recording parameters, 
 
 ## Pin the pipeline revision
 
-`-r dev` selects the active development branch, which moves as commits land:
+`-r` with a release tag selects a fixed revision of the pipeline:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r dev \
+  -r 1.0.0 \
   -profile docker,gpu \
   -params-file params.yml
 ```
 
-For a reproducible remote run, replace the moving branch with the full commit SHA:
+`-r dev` selects the development branch, which moves as commits are merged. To run a development revision reproducibly, give the full commit SHA:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
@@ -32,6 +32,7 @@ Keep run parameters in YAML or JSON:
 vcf: /path/to/data.vcf.gz
 phenotypes: /path/to/phenotypes.tsv
 genome_build: GRCh38
+pca_lrld_file: /path/to/long_range_ld_grch38.txt
 cohort_id: cohort_a
 outdir: results
 train_device: cuda
@@ -94,7 +95,7 @@ Nextflow `-resume` can reuse previous task outputs:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r dev \
+  -r 1.0.0 \
   -profile docker,gpu \
   -params-file params.yml \
   -resume

@@ -340,13 +340,19 @@
                     "description": "Maximum sample missingness of the PCA sample QC (PLINK2 --mind); the run stops if more than 20% of samples are removed.",
                     "hidden": true
                 },
+                "pca_exclude_failed_samples": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Leave out of the analysis the samples removed by PCA sample QC (--pca_mind), which have no PCs.",
+                    "help_text": "By default the run stops when PCA sample QC removes any sample, and lists them. With this option those samples are removed from the phenotype table before preprocessing, so they are absent from the tensor, the folds and the null; their IDs are published in data/pca."
+                },
                 "pca_r2": {
                     "type": "number",
                     "default": 0.2,
-                    "minimum": 0,
                     "maximum": 1,
                     "description": "r-squared threshold of LD pruning (PLINK2 --indep-pairwise 50 5 r2).",
-                    "hidden": true
+                    "hidden": true,
+                    "exclusiveMinimum": 0
                 },
                 "pca_lrld_file": {
                     "type": ["string", "null"],

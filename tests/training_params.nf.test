@@ -1,0 +1,123 @@
+nextflow_function {
+
+    name "Training parameter precedence"
+    script "../lib/sieve_helpers.nf"
+    function "resolveTrainingParams"
+    tag "training_params"
+
+    // Precedence: built-in defaults < parameter file < values given at launch.
+    // In grid mode the searched keys keep the grid value. num_pcs comes only from
+    // the run's PC design.
+
+    test("a file value replaces the built-in default") {
+        when {
+            function {
+                """
+input[0] = [ early_stopping: 15, lr: 0.0001 ]
+input[1] = [ run_pca: false, pc_map: null, num_pcs: 10 ]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result.early_stopping == 15 },
+                { assert function.result.lr == 0.0001 },
+                { assert function.result.batch_size == 16 }
+            )
+        }
+    }
+
+    test("a launch value replaces the file value") {
+        when {
+            function {
+                """
+input[0] = [ lr: 0.0001, early_stopping: 15, class_weighting: 'auto' ]
+input[1] = [ train_lr: 0.00001, train_class_weighting: 'off', run_pca: false, pc_map: null, num_pcs: 10 ]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result.lr == 0.00001 },
+                { assert function.result.class_weighting == 'off' },
+                { assert function.result.early_stopping == 15 }
+            )
+        }
+    }
+
+    test("a zero given at launch is kept") {
+        when {
+            function {
+                """
+input[0] = [ chunk_overlap: 100, seed: 42 ]
+input[1] = [ train_chunk_overlap: 0, train_seed: 0, run_pca: false, pc_map: null, num_pcs: 10 ]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result.chunk_overlap == 0 },
+                { assert function.result.seed == 0 }
+            )
+        }
+    }
+
+    test("grid mode keeps the grid value of searched keys") {
+        when {
+            function {
+                """
+input[0] = [ lr: 0.001, latent_dim: 32, hidden_dim: 128 ]
+input[1] = [ train_lr: 0.00001, train_latent_dim: 64, train_hidden_dim: 256, train_epochs: 5,
+             run_pca: false, pc_map: null, num_pcs: 10 ]
+input[2] = ['lr', 'lambda_attr', 'latent_dim', 'hidden_dim', 'num_attention_layers']
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result.lr == 0.001 },
+                { assert function.result.latent_dim == 32 },
+                { assert function.result.hidden_dim == 128 },
+                { assert function.result.epochs == 5 }
+            )
+        }
+    }
+
+    test("num_pcs follows the run's PC design, not the file") {
+        when {
+            function {
+                """
+input[0] = [ num_pcs: 3 ]
+input[1] = [ run_pca: false, pc_map: '/path/to/pc_map.tsv', num_pcs: 10 ]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result.num_pcs == 10 }
+            )
+        }
+    }
+
+    test("an unadjusted run has num_pcs 0 whatever the file says") {
+        when {
+            function {
+                """
+input[0] = [ num_pcs: 3 ]
+input[1] = [ run_pca: false, pc_map: null, num_pcs: 10 ]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result.num_pcs == 0 }
+            )
+        }
+    }
+}

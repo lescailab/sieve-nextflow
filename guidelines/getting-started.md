@@ -13,7 +13,7 @@ nextflow run .
 From outside the checkout, use the repository name:
 
 ```bash
-nextflow run lescailab/sieve-nextflow -r dev
+nextflow run lescailab/sieve-nextflow -r 1.0.0
 ```
 
 ## 2. Run a smoke test
@@ -70,11 +70,12 @@ The default training device is CUDA. For a GPU run with Docker:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r dev \
+  -r 1.0.0 \
   -profile docker,gpu \
   --vcf /path/to/data.vcf.gz \
   --phenotypes /path/to/phenotypes.tsv \
   --genome_build GRCh38 \
+  --pca_lrld_file /path/to/long_range_ld_grch38.txt \
   --outdir results
 ```
 
@@ -82,11 +83,12 @@ For a CPU trial, override the SIEVE training device explicitly:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r dev \
+  -r 1.0.0 \
   -profile docker \
   --vcf /path/to/data.vcf.gz \
   --phenotypes /path/to/phenotypes.tsv \
   --genome_build GRCh38 \
+  --pca_lrld_file /path/to/long_range_ld_grch38.txt \
   --train_device cpu \
   --outdir results
 ```

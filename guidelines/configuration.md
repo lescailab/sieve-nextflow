@@ -77,6 +77,7 @@ See the framework [command reference for `sieve-explain`](https://lescailab.gith
 | `--num_pcs` | integer | `10` | PCs used as covariates and for the null strata in a PC-adjusted run. |
 | `--pca_n_pcs` | integer | `20` | PCs computed by PLINK2. |
 | `--pca_maf`, `--pca_geno`, `--pca_mind`, `--pca_r2` | number | `0.05`, `0.02`, `0.05`, `0.2` | PCA variant QC, sample QC and LD-pruning thresholds. |
+| `--pca_exclude_failed_samples` | boolean | `false` | Leave out of the analysis the samples removed by PCA sample QC (`--pca_mind`); by default the run stops and lists them. |
 | `--pca_lrld_file` | string or null | Not set | Long-range LD regions for builds other than GRCh37. |
 | `--null_data` | string or null | Not set | Null tensor to use instead of creating one; checked against the real tensor and the design. |
 | `--null_n_strata` | integer | `10` | PC-propensity strata of the null permutation. |

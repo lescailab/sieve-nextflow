@@ -29,7 +29,7 @@ The plugin validates parameters against `nextflow_schema.json` and renders the h
 Local SIEVE modules define both:
 
 - `conda "${moduleDir}/environment.yml"`
-- a container image pinned as `ghcr.io/lescailab/sieve-container:97c6b69bbe1c73b2`
+- a container image pinned as `ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f`
 
 Use one of the software profiles:
 

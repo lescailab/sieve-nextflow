@@ -59,7 +59,7 @@ These files document runtime parameters, software versions, process timing, and 
 Local modules point to a pinned container image:
 
 ```text
-ghcr.io/lescailab/sieve-container:97c6b69bbe1c73b2
+ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f
 ```
 
 Use a container profile for portable execution:

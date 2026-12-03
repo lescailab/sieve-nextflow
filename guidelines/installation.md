@@ -55,10 +55,11 @@ For GPU container runs:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r dev \
+  -r 1.0.0 \
   -profile docker,gpu \
   --vcf /path/to/data.vcf.gz \
   --phenotypes /path/to/phenotypes.tsv \
+  --genome_build GRCh37 \
   --outdir results
 ```
 
@@ -66,10 +67,11 @@ For CPU trials:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r dev \
+  -r 1.0.0 \
   -profile docker \
   --vcf /path/to/data.vcf.gz \
   --phenotypes /path/to/phenotypes.tsv \
+  --genome_build GRCh37 \
   --train_device cpu \
   --outdir results
 ```

@@ -16,8 +16,8 @@
 [![run with docker](https://img.shields.io/badge/run%20with-docker-0db7ed?labelColor=000000&logo=docker)](https://www.docker.com/)
 [![run with singularity](https://img.shields.io/badge/run%20with-singularity-1d355c.svg?labelColor=000000)](https://sylabs.io/docs/)
 
-> [!WARNING]
-> **Development status.** This pipeline is under active development on the `dev` branch and has no tagged release. Parameters, output paths and default values can change between commits. Pin a commit when you need a reproducible run, as described in [Reproducibility](guidelines/reproducibility.md).
+> [!NOTE]
+> **Releases.** Run a tagged release, for example `-r 1.0.0`, for reproducible results. The `dev` branch carries development changes, and its parameters, output paths and defaults can change between commits. See [Reproducibility](guidelines/reproducibility.md).
 
 ## Introduction
 
@@ -31,7 +31,7 @@ Run a local smoke test with bundled data and stubbed process scripts:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r dev \
+  -r 1.0.0 \
   -profile test \
   -stub-run \
   --outdir results_stub
@@ -52,13 +52,16 @@ For a raw-input analysis, provide:
 
 The training steps use `--train_device cuda` by default. Use a GPU-enabled profile for training-heavy runs, or override the training device deliberately.
 
+The ancestry PCA (`--run_pca true`, the default) excludes long-range LD regions. The bundled list is in GRCh37 coordinates, so GRCh38 runs give a GRCh38 list with `--pca_lrld_file` (BED-like: chromosome, start, end, name), or a PC table with `--pc_map` and `--run_pca false`.
+
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r dev \
+  -r 1.0.0 \
   -profile docker,gpu \
   --vcf /path/to/data.vcf.gz \
   --phenotypes /path/to/phenotypes.tsv \
   --genome_build GRCh38 \
+  --pca_lrld_file /path/to/long_range_ld_grch38.txt \
   --outdir results
 ```
 
@@ -72,13 +75,15 @@ The pipeline supports three top-level modes for the training side of the workflo
 
 ```bash
 # Mode 2: skip grid, keep CV
-nextflow run lescailab/sieve-nextflow -r dev -profile docker,gpu \
+nextflow run lescailab/sieve-nextflow -r 1.0.0 -profile docker,gpu \
   --vcf data.vcf.gz --phenotypes pheno.tsv --genome_build GRCh38 \
+  --pca_lrld_file /path/to/long_range_ld_grch38.txt \
   --train_lr 1e-4 --train_lambda_attr 0.1 --train_latent_dim 64
 
 # Mode 3: skip grid AND skip CV
-nextflow run lescailab/sieve-nextflow -r dev -profile docker,gpu \
+nextflow run lescailab/sieve-nextflow -r 1.0.0 -profile docker,gpu \
   --vcf data.vcf.gz --phenotypes pheno.tsv --genome_build GRCh38 \
+  --pca_lrld_file /path/to/long_range_ld_grch38.txt \
   --train_lr 1e-4 --train_lambda_attr 0.1 --train_latent_dim 64 \
   --cv_folds 1
 ```

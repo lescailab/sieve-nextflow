@@ -4,7 +4,7 @@ This page lists the verified command-line interface exposed by `main.nf`, `nextf
 
 ## Execution entry point
 
-Run the remote development branch with `nextflow run lescailab/sieve-nextflow -r dev`. From a local checkout, `nextflow run .` runs the revision currently checked out in that directory.
+Run a release with `nextflow run lescailab/sieve-nextflow -r 1.0.0`; `-r dev` runs the development branch, which changes between commits. From a local checkout, `nextflow run .` runs the revision currently checked out in that directory.
 
 Verified smoke test:
 
@@ -34,11 +34,12 @@ Example raw-input command:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r dev \
+  -r 1.0.0 \
   -profile docker,gpu \
   --vcf /path/to/data.vcf.gz \
   --phenotypes /path/to/phenotypes.tsv \
   --genome_build GRCh38 \
+  --pca_lrld_file /path/to/long_range_ld_grch38.txt \
   --outdir results
 ```
 
@@ -80,9 +81,11 @@ Example using downstream artefacts:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r dev \
+  -r 1.0.0 \
   -profile docker,gpu \
   --preprocessed_data /path/to/preprocessed.pt \
+  --run_pca false \
+  --pc_map /path/to/pc_map.tsv \
   --sex_map /path/to/sample_sex.tsv \
   --best_checkpoint /path/to/best_model.pt \
   --checkpoint_config /path/to/config.yaml \
@@ -108,9 +111,11 @@ With `--run_pca true` the pipeline computes the PCs from `--vcf` with PLINK2 2.0
 4. LD pruning: `--indep-pairwise 50 5 0.2`.
 5. Relatedness: `--king-cutoff 0.0884`.
 6. PCA on the unrelated samples: `--pca 20 allele-wts` (`approx` above 5000 samples).
-7. Projection of every sample, related ones included, with `--score ... variance-standardize`.
+7. Projection of every sample that passes sample QC, related ones included, with `--score ... variance-standardize`.
 
 `SIEVE_PC_TABLE` turns the projection into the table read by `--pc-map`: columns `sample_id`, `PC1`, ..., each PC centred and scaled to unit sample standard deviation, first `--num_pcs` columns kept. The thresholds are `--pca_maf`, `--pca_geno`, `--pca_mind` and `--pca_r2`. The built-in long-range LD list is in GRCh37 coordinates; other builds require `--pca_lrld_file`.
+
+Samples removed by the sample QC (`--pca_mind`) have no PCs. The run stops and lists them, so that they are removed upstream or the threshold is changed. With `--pca_exclude_failed_samples` they are instead left out of the phenotype table before preprocessing, so they are absent from the tensor, the folds and the null; their IDs are published in `<cohort>/data/pca/<cohort>_samples_excluded_by_pca_qc.txt`.
 
 With `--pc_map` the pipeline uses a table already computed, in the same format. `--run_pca` must then be `false`.
 
@@ -230,10 +235,11 @@ Combine profiles with commas:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r dev \
+  -r 1.0.0 \
   -profile docker,gpu \
   --vcf /path/to/data.vcf.gz \
   --phenotypes /path/to/phenotypes.tsv \
+  --genome_build GRCh37 \
   --outdir results
 ```
 
@@ -308,6 +314,7 @@ See the framework [command reference for `sieve-explain`](https://lescailab.gith
 | `--num_pcs` | integer | `10` | PCs used as covariates and for the null strata in a PC-adjusted run. |
 | `--pca_n_pcs` | integer | `20` | PCs computed by PLINK2. |
 | `--pca_maf`, `--pca_geno`, `--pca_mind`, `--pca_r2` | number | `0.05`, `0.02`, `0.05`, `0.2` | PCA variant QC, sample QC and LD-pruning thresholds. |
+| `--pca_exclude_failed_samples` | boolean | `false` | Leave out of the analysis the samples removed by PCA sample QC (`--pca_mind`); by default the run stops and lists them. |
 | `--pca_lrld_file` | string or null | Not set | Long-range LD regions for builds other than GRCh37. |
 | `--null_data` | string or null | Not set | Null tensor to use instead of creating one; checked against the real tensor and the design. |
 | `--null_n_strata` | integer | `10` | PC-propensity strata of the null permutation. |
@@ -332,7 +339,7 @@ Use a YAML or JSON parameter file for repeatable runs:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r dev \
+  -r 1.0.0 \
   -profile docker,gpu \
   -params-file params.yml
 ```

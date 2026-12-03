@@ -29,6 +29,7 @@ nextflow run . \
   --vcf /path/to/data.vcf.gz \
   --phenotypes /path/to/phenotypes.tsv \
   --genome_build GRCh38 \
+  --pca_lrld_file /path/to/long_range_ld_grch38.txt \
   --outdir results
 ```
 

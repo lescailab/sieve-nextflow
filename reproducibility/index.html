@@ -860,13 +860,13 @@
 <h1 id="reproducibility">Reproducibility<a class="headerlink" href="#reproducibility" title="Permanent link">&para;</a></h1>
 <p>Reproducibility comes from pinning the pipeline revision, recording parameters, using containers or fixed environments, and preserving execution reports.</p>
 <h2 id="pin-the-pipeline-revision">Pin the pipeline revision<a class="headerlink" href="#pin-the-pipeline-revision" title="Permanent link">&para;</a></h2>
-<p><code>-r dev</code> selects the active development branch, which moves as commits land:</p>
+<p><code>-r</code> with a release tag selects a fixed revision of the pipeline:</p>
 <div class="highlight"><pre><span></span><code>nextflow<span class="w"> </span>run<span class="w"> </span>lescailab/sieve-nextflow<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-r<span class="w"> </span>dev<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-r<span class="w"> </span><span class="m">1</span>.0.0<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-profile<span class="w"> </span>docker,gpu<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-params-file<span class="w"> </span>params.yml
 </code></pre></div>
-<p>For a reproducible remote run, replace the moving branch with the full commit SHA:</p>
+<p><code>-r dev</code> selects the development branch, which moves as commits are merged. To run a development revision reproducibly, give the full commit SHA:</p>
 <div class="highlight"><pre><span></span><code>nextflow<span class="w"> </span>run<span class="w"> </span>lescailab/sieve-nextflow<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-r<span class="w"> </span>&lt;commit-sha&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-profile<span class="w"> </span>docker,gpu<span class="w"> </span><span class="se">\</span>
@@ -878,6 +878,7 @@
 <div class="highlight"><pre><span></span><code><span class="nt">vcf</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/path/to/data.vcf.gz</span>
 <span class="nt">phenotypes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/path/to/phenotypes.tsv</span>
 <span class="nt">genome_build</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">GRCh38</span>
+<span class="nt">pca_lrld_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/path/to/long_range_ld_grch38.txt</span>
 <span class="nt">cohort_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cohort_a</span>
 <span class="nt">outdir</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">results</span>
 <span class="nt">train_device</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cuda</span>
@@ -932,7 +933,7 @@ pipeline_info/pipeline_dag_&lt;timestamp&gt;.html
 <h2 id="resume-behaviour">Resume behaviour<a class="headerlink" href="#resume-behaviour" title="Permanent link">&para;</a></h2>
 <p>Nextflow <code>-resume</code> can reuse previous task outputs:</p>
 <div class="highlight"><pre><span></span><code>nextflow<span class="w"> </span>run<span class="w"> </span>lescailab/sieve-nextflow<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-r<span class="w"> </span>dev<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-r<span class="w"> </span><span class="m">1</span>.0.0<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-profile<span class="w"> </span>docker,gpu<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-params-file<span class="w"> </span>params.yml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-resume

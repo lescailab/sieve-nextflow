@@ -55,6 +55,8 @@ workflow TRAIN_AND_EXPLAIN {
     //
     ch_best_checkpoint_keyed = channel.empty()
     ch_best_fold_info_keyed = channel.empty()
+    ch_published_co2 = channel.empty()
+    ch_published_null_dataset = channel.empty()
     ch_published_best_model = channel.empty()
     ch_published_cv_folds = channel.empty()
 
@@ -100,6 +102,8 @@ workflow TRAIN_AND_EXPLAIN {
             ch_versions = ch_versions.mix(SIEVE_TRAIN_SINGLE_MAIN.out.versions)
             ch_plot_sources = ch_plot_sources.mix(SIEVE_TRAIN_SINGLE_MAIN.out.selection_payload.map { _meta, run_dir -> run_dir })
 
+            ch_published_co2 = ch_published_co2.mix(SIEVE_TRAIN_SINGLE_MAIN.out.emissions.map { _meta, emissions -> emissions })
+
             ch_best_checkpoint_keyed = SIEVE_TRAIN_SINGLE_MAIN.out.train_artifacts.map { meta, _results, config, model ->
                 tuple(meta.id, model, config)
             }
@@ -137,6 +141,8 @@ workflow TRAIN_AND_EXPLAIN {
                 tuple(meta.id, checkpoint, config)
             }
 
+            ch_published_co2 = ch_published_co2.mix(SIEVE_TRAIN_CV.out.emissions.map { _meta, emissions -> emissions })
+
             ch_best_fold_info_keyed = SIEVE_SELECT_BEST_CHECKPOINT.out.best_fold_info.map { meta, fold_info ->
                 tuple(meta.id, fold_info)
             }
@@ -171,6 +177,8 @@ workflow TRAIN_AND_EXPLAIN {
         SIEVE_EXPLAIN_REAL(ch_explain_real_input)
         ch_versions = ch_versions.mix(SIEVE_EXPLAIN_REAL.out.versions)
         ch_plot_sources = ch_plot_sources.mix(SIEVE_EXPLAIN_REAL.out.explain_dir.map { _meta, explain_dir -> explain_dir })
+
+        ch_published_co2 = ch_published_co2.mix(SIEVE_EXPLAIN_REAL.out.emissions.map { _meta, emissions -> emissions })
 
         ch_real_rankings = SIEVE_EXPLAIN_REAL.out.rankings
         ch_real_variant_keyed = ch_real_rankings.map { meta, variant_rankings, _gene_rankings, _interactions ->
@@ -214,6 +222,7 @@ workflow TRAIN_AND_EXPLAIN {
         SIEVE_CHECK_NULL_DESIGN(ch_null_check_input)
         ch_versions = ch_versions.mix(SIEVE_CHECK_NULL_DESIGN.out.versions)
 
+        ch_published_null_dataset = SIEVE_CHECK_NULL_DESIGN.out.report.map { _meta, report -> report }
         ch_null_preprocessed_keyed = SIEVE_CHECK_NULL_DESIGN.out.report.map { meta, _report ->
             tuple(meta.id, providedNull)
         }
@@ -228,6 +237,7 @@ workflow TRAIN_AND_EXPLAIN {
         ch_versions = ch_versions.mix(SIEVE_CREATE_NULL_BASELINE.out.versions)
 
         ch_created_null = SIEVE_CREATE_NULL_BASELINE.out.null_preprocessed.map { _meta, preprocessed_null -> preprocessed_null }
+        ch_published_null_dataset = SIEVE_CREATE_NULL_BASELINE.out.creation_log.map { _meta, creation_log -> creation_log }
         ch_null_preprocessed_keyed = SIEVE_CREATE_NULL_BASELINE.out.null_preprocessed.map { meta, preprocessed_null ->
             tuple(meta.id, preprocessed_null)
         }
@@ -267,6 +277,8 @@ workflow TRAIN_AND_EXPLAIN {
         SIEVE_TRAIN_SINGLE_NULL(ch_null_train_input)
         ch_versions = ch_versions.mix(SIEVE_TRAIN_SINGLE_NULL.out.versions)
 
+        ch_published_co2 = ch_published_co2.mix(SIEVE_TRAIN_SINGLE_NULL.out.emissions.map { _meta, emissions -> emissions })
+
         ch_null_model_keyed = SIEVE_TRAIN_SINGLE_NULL.out.train_artifacts.map { meta, _results, config, model ->
             tuple(meta.id, model, config)
         }
@@ -281,6 +293,7 @@ workflow TRAIN_AND_EXPLAIN {
 
         SIEVE_EXPLAIN_NULL(ch_null_explain_input)
         ch_versions = ch_versions.mix(SIEVE_EXPLAIN_NULL.out.versions)
+        ch_published_co2 = ch_published_co2.mix(SIEVE_EXPLAIN_NULL.out.emissions.map { _meta, emissions -> emissions })
 
         ch_null_variant_keyed = SIEVE_EXPLAIN_NULL.out.rankings.map { meta, variant_rankings, _gene_rankings, _interactions ->
             tuple(meta.id, variant_rankings)
@@ -392,6 +405,8 @@ workflow TRAIN_AND_EXPLAIN {
     null_preprocessed_keyed            = ch_null_preprocessed_keyed            // channel: [ val(cohort_id), path(preprocessed_null) ]
     published_best_model               = ch_published_best_model               // channel: publish files
     published_cv_folds                 = ch_published_cv_folds                 // channel: path(cv_output dir)
+    published_co2                      = ch_published_co2                      // channel: path(emissions.csv)
+    published_null_dataset             = ch_published_null_dataset             // channel: path(null_creation.log or null_design_check.tsv)
     published_explainability_best      = ch_published_explainability_best      // channel: path(explain_dir)
     published_null_model               = ch_published_null_model               // channel: publish files
     published_null_attributions        = ch_published_null_attributions        // channel: path(null_explain_dir)

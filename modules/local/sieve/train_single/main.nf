@@ -13,6 +13,7 @@ process SIEVE_TRAIN_SINGLE {
     tuple val(meta), path('results.yaml'), path('config.yaml'), path('best_model.pt'), emit: train_artifacts
     tuple val(meta), path('training_history.yaml'), optional: true, emit: history
     tuple val(meta), path('*_selection_payload'), emit: selection_payload
+    tuple val(meta), path('*_emissions.csv'), optional: true, emit: emissions
     path "versions.yml", emit: versions, topic: 'versions'
     when:
     task.ext.when == null || task.ext.when
@@ -68,6 +69,13 @@ process SIEVE_TRAIN_SINGLE {
     history_candidate=\$(find train_output -maxdepth 3 -type f -name '*history*.yaml' | head -n 1 || true)
     if [[ -n "\${history_candidate}" ]]; then
         cp "\${history_candidate}" training_history.yaml
+    fi
+
+    # CodeCarbon energy and emissions of this training run, named by run so
+    # that files from different runs do not overwrite each other when published.
+    emissions_candidate=\$(find train_output -maxdepth 4 -type f -path '*co2footprint/emissions.csv' | head -n 1 || true)
+    if [[ -n "\${emissions_candidate}" ]]; then
+        cp "\${emissions_candidate}" ${runId}_emissions.csv
     fi
 
     mkdir -p ${runId}_selection_payload
@@ -139,6 +147,8 @@ epochs:
     accuracy: \${acc}
     loss: \${loss}
 EOF_STUB_HISTORY
+
+    touch ${runIdStub}_emissions.csv
 
     mkdir -p ${runIdStub}_selection_payload
     cp results.yaml ${runIdStub}_selection_payload/results.yaml

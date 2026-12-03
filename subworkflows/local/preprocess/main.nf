@@ -135,6 +135,7 @@ workflow PREPROCESS {
     // absent in the unadjusted design ([] keeps the channel shape for joins).
     //
     ch_pc_map = channel.empty()
+    ch_pca_outputs = channel.empty()
     ch_pc_map_keyed = channel.value(tuple(cohortMeta.id, []))
 
     if (usesPcs(params) && needPreprocessed) {
@@ -147,6 +148,10 @@ workflow PREPROCESS {
                 params.pca_n_pcs as Integer
             )
             ch_versions = ch_versions.mix(PLINK2_EXOME_PCA.out.versions)
+            ch_pca_outputs = PLINK2_EXOME_PCA.out.pca.map { _meta, eigenval, eigenvec -> [eigenval, eigenvec] }
+                .mix(PLINK2_EXOME_PCA.out.related.map { _meta, related -> related })
+                .mix(PLINK2_EXOME_PCA.out.missingness.map { _meta, missingness -> missingness })
+                .mix(PLINK2_EXOME_PCA.out.logs.map { _meta, logs -> logs })
 
             SIEVE_PC_TABLE(PLINK2_EXOME_PCA.out.sscore, params.num_pcs as Integer)
             ch_versions = ch_versions.mix(SIEVE_PC_TABLE.out.versions)
@@ -195,6 +200,7 @@ workflow PREPROCESS {
     preprocessed_keyed     = ch_preprocessed_keyed          // channel: [ val(cohort_id), path(preprocessed) ]
     sex_map_keyed          = ch_sex_map_keyed               // channel: [ val(cohort_id), path(sex_map) ]
     pc_map                 = ch_pc_map                      // channel: [ val(meta), path(pc_map) ] (PC-adjusted design only)
+    pca_outputs            = ch_pca_outputs                 // channel: PLINK2 eigenvalues, eigenvectors, related samples, missingness, logs
     pc_map_keyed           = ch_pc_map_keyed                // channel: [ val(cohort_id), path(pc_map) or [] ]
     ref_clinvar            = ch_ref_clinvar                  // channel: path(clinvar)
     ref_gwas               = ch_ref_gwas                     // channel: path(gwas)

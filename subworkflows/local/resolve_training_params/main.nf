@@ -32,6 +32,7 @@ workflow RESOLVE_TRAINING_PARAMS {
     def fromGrid = false
 
     ch_best_params_path_keyed = channel.empty()
+    ch_published_co2 = channel.empty()
 
     if (providedParamsFile) {
         def paramsFile = file(providedParamsFile, checkIfExists: true)
@@ -82,6 +83,7 @@ workflow RESOLVE_TRAINING_PARAMS {
 
         SIEVE_TRAIN_SINGLE_GRID(ch_grid_train_input)
         ch_versions = ch_versions.mix(SIEVE_TRAIN_SINGLE_GRID.out.versions)
+        ch_published_co2 = SIEVE_TRAIN_SINGLE_GRID.out.emissions.map { _meta, emissions -> emissions }
 
         SIEVE_SELECT_BEST_PARAMS(
             ch_selection_meta,
@@ -104,6 +106,7 @@ workflow RESOLVE_TRAINING_PARAMS {
     emit:
     best_params_path_keyed = ch_best_params_path_keyed  // channel: [ val(cohort_id), path(best_params) ]
     best_params_map_keyed  = ch_best_params_map_keyed   // channel: [ val(cohort_id), val(resolved training params) ]
+    published_co2          = ch_published_co2           // channel: path(emissions.csv) of the grid runs
     versions               = ch_versions                // channel: path(versions.yml)
     plot_sources           = ch_plot_sources            // channel: path(plot_files)
 }

@@ -12,6 +12,7 @@ process SIEVE_EXPLAIN {
     output:
     tuple val(meta), path('sieve_variant_rankings.csv'), path('sieve_gene_rankings.csv'), path('sieve_interactions.csv'), emit: rankings
     tuple val(meta), path('explain_output'), emit: explain_dir
+    tuple val(meta), path('*_emissions.csv'), optional: true, emit: emissions
     path "versions.yml", emit: versions, topic: 'versions'
     when:
     task.ext.when == null || task.ext.when
@@ -74,6 +75,11 @@ EOF_INTERACTIONS
     cp sieve_gene_rankings.csv explain_output/sieve_gene_rankings.csv
     cp sieve_interactions.csv explain_output/sieve_interactions.csv
 
+    # CodeCarbon energy and emissions of this explanation run.
+    if [[ -f explain_output/co2footprint/emissions.csv ]]; then
+        cp explain_output/co2footprint/emissions.csv ${meta.run_id ?: 'explain'}_emissions.csv
+    fi
+
     sieve_version=\$(sieve-explain --version 2>/dev/null | head -n 1 || echo "unknown")
 
     cat <<-END_VERSIONS > versions.yml
@@ -115,6 +121,7 @@ EOF_INTERACTIONS
     cp sieve_gene_rankings.csv explain_output/sieve_gene_rankings.csv
     cp sieve_interactions.csv explain_output/sieve_interactions.csv
     touch explain_output/attributions.npz
+    touch ${meta.run_id ?: 'explain'}_emissions.csv
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

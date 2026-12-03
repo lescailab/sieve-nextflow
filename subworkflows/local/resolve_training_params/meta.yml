@@ -1,0 +1,43 @@
+name: RESOLVE_TRAINING_PARAMS
+description: Resolve the training parameters used by cross-validation, null and
+  ablation training from a grid search, a parameter file or fixed values.
+keywords:
+  - sieve
+  - training
+  - hyperparameters
+  - grid search
+components:
+  - sieve/train/single
+  - sieve/select/best/params
+  - sieve/emit/best/params
+input:
+  - ch_selection_meta:
+      type: channel
+      description: Channel emitting cohort-level metadata maps.
+  - ch_preprocessed_keyed:
+      type: channel
+      description: Keyed channel of preprocessed tensors.
+  - ch_sex_map_keyed:
+      type: channel
+      description: Keyed channel of sex maps.
+  - ch_pc_map_keyed:
+      type: channel
+      description: Keyed channel of principal-component tables.
+output:
+  - best_params_path_keyed:
+      type: channel
+      description: Keyed channel of resolved hyperparameter YAML files.
+  - best_params_map_keyed:
+      type: channel
+      description: Keyed channel of resolved hyperparameter maps.
+  - published_co2:
+      type: channel
+      description: Channel of CodeCarbon emissions files from grid training.
+  - versions:
+      type: channel
+      description: Channel of software version entries emitted by nested modules.
+  - plot_sources:
+      type: channel
+      description: Channel of directories that may contain plots for downstream collection.
+authors:
+  - "@lescai"

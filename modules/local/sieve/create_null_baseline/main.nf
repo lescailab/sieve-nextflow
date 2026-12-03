@@ -10,6 +10,7 @@ process SIEVE_CREATE_NULL_BASELINE {
 
     output:
     tuple val(meta), path('preprocessed_NULL.pt'), emit: null_preprocessed
+    tuple val(meta), path('null_creation.log'), emit: creation_log
     path "versions.yml", emit: versions, topic: 'versions'
     when:
     task.ext.when == null || task.ext.when
@@ -24,7 +25,11 @@ process SIEVE_CREATE_NULL_BASELINE {
         --output preprocessed_NULL.pt \
         --seed ${seed} \
         ${stratifyArgs} \
-        ${args}
+        ${args} > null_creation.log 2>&1 || { cat null_creation.log >&2; exit 1; }
+
+    # The log holds the per-stratum table and the propensity AUCs of the original
+    # and permuted labels (stratified null).
+    cat null_creation.log
 
     [[ -f preprocessed_NULL.pt ]] || { echo "ERROR: create_null_baseline did not produce preprocessed_NULL.pt" >&2; exit 1; }
 
@@ -40,7 +45,7 @@ END_VERSIONS
     def stratifyArgsStub = pc_map ? "--stratify-pc-map ${pc_map} --stratify-num-pcs ${num_pcs} --n-strata ${n_strata}" : ''
     """
     # sieve-create-null-baseline stratification options: ${stratifyArgsStub}
-    touch preprocessed_NULL.pt
+    touch preprocessed_NULL.pt null_creation.log
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

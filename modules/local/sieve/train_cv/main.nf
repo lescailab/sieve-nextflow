@@ -12,6 +12,7 @@ process SIEVE_TRAIN_CV {
     output:
     tuple val(meta), path('cv_output'), path('cv_results.yaml'), emit: cv_bundle
     tuple val(meta), path('cv_output/fold_*'), emit: fold_dirs
+    tuple val(meta), path('*_emissions.csv'), optional: true, emit: emissions
     path "versions.yml", emit: versions, topic: 'versions'
     when:
     task.ext.when == null || task.ext.when
@@ -57,6 +58,11 @@ process SIEVE_TRAIN_CV {
 
     [[ -f cv_output/cv_run/cv_results.yaml ]] || { echo "ERROR: Missing cv_output/cv_run/cv_results.yaml" >&2; exit 1; }
     cp cv_output/cv_run/cv_results.yaml cv_results.yaml
+
+    # CodeCarbon energy and emissions of the cross-validation run.
+    if [[ -f cv_output/cv_run/co2footprint/emissions.csv ]]; then
+        cp cv_output/cv_run/co2footprint/emissions.csv ${meta.run_id ?: 'cv'}_emissions.csv
+    fi
 
     sieve_version=\$(sieve-train --version 2>/dev/null | head -n 1 || echo "unknown")
 
@@ -104,6 +110,8 @@ metric_priority:
   - accuracy
   - loss
 EOF_CV_RESULTS
+
+    touch ${meta.run_id ?: 'cv'}_emissions.csv
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

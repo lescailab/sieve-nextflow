@@ -62,6 +62,7 @@ workflow ABLATION {
 
     SIEVE_TRAIN_SINGLE_ABLATION(ch_ablation_train_input)
     ch_versions = ch_versions.mix(SIEVE_TRAIN_SINGLE_ABLATION.out.versions)
+    ch_published_co2 = SIEVE_TRAIN_SINGLE_ABLATION.out.emissions.map { _meta, emissions -> emissions }
     ch_plot_sources = ch_plot_sources.mix(SIEVE_TRAIN_SINGLE_ABLATION.out.selection_payload.map { _meta, run_dir -> run_dir })
 
     // Metrics comparison across levels
@@ -96,6 +97,7 @@ workflow ABLATION {
 
     SIEVE_EXPLAIN_ABLATION(ch_ablation_explain_input)
     ch_versions = ch_versions.mix(SIEVE_EXPLAIN_ABLATION.out.versions)
+    ch_published_co2 = ch_published_co2.mix(SIEVE_EXPLAIN_ABLATION.out.emissions.map { _meta, emissions -> emissions })
 
     // -----------------------------------------------------------------------
     // Per-level null training and explainability (reuse null preprocessed data)
@@ -123,6 +125,7 @@ workflow ABLATION {
 
     SIEVE_TRAIN_SINGLE_NULL_ABLATION(ch_null_ablation_train_input)
     ch_versions = ch_versions.mix(SIEVE_TRAIN_SINGLE_NULL_ABLATION.out.versions)
+    ch_published_co2 = ch_published_co2.mix(SIEVE_TRAIN_SINGLE_NULL_ABLATION.out.emissions.map { _meta, emissions -> emissions })
 
     ch_null_ablation_explain_input = SIEVE_TRAIN_SINGLE_NULL_ABLATION.out.train_artifacts
         .map { meta, _results, config, checkpoint ->
@@ -144,6 +147,7 @@ workflow ABLATION {
 
     SIEVE_EXPLAIN_NULL_ABLATION(ch_null_ablation_explain_input)
     ch_versions = ch_versions.mix(SIEVE_EXPLAIN_NULL_ABLATION.out.versions)
+    ch_published_co2 = ch_published_co2.mix(SIEVE_EXPLAIN_NULL_ABLATION.out.emissions.map { _meta, emissions -> emissions })
 
     // -----------------------------------------------------------------------
     // Per-level attribution comparison: real vs null
@@ -298,6 +302,7 @@ workflow ABLATION {
     gene_list_zattr_per_level                   = ch_gene_list_zattr_per_level
     variant_significance_per_level              = ch_variant_significance_per_level
     published_ablation_comparison               = ch_published_ablation_comparison
+    published_co2                               = ch_published_co2
     versions                                    = ch_versions
     plot_sources                                = ch_plot_sources
 }

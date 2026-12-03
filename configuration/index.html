@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -29,10 +29,10 @@
       
     
     
-      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -1019,6 +1019,7 @@
 </table>
 <h2 id="training-parameters">Training parameters<a class="headerlink" href="#training-parameters" title="Permanent link">&para;</a></h2>
 <p>Types, defaults and base descriptions in these tables come from <code>nextflow_schema.json</code>.</p>
+<p>The <code>--train_*</code> defaults are built-in values. A <code>--best_params</code> file or the selected grid run can set them, and a value given at launch overrides both.</p>
 <table>
 <thead>
 <tr>
@@ -1184,16 +1185,52 @@
 </thead>
 <tbody>
 <tr>
+<td><code>--run_pca</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Compute PCs from <code>--vcf</code> with PLINK2; makes the run PC-adjusted.</td>
+</tr>
+<tr>
 <td><code>--pc_map</code></td>
 <td>string or null</td>
 <td>Not set</td>
-<td>Optional TSV with <code>sample_id</code>, <code>PC1</code>, <code>PC2</code>, ... for population-structure adjustment. Shared between <code>sieve-train</code> and <code>sieve-explain</code>.</td>
+<td>PC table already computed (<code>sample_id</code>, <code>PC1</code>, <code>PC2</code>, ...), used with <code>--run_pca false</code>; makes the run PC-adjusted.</td>
 </tr>
 <tr>
 <td><code>--num_pcs</code></td>
 <td>integer</td>
-<td><code>0</code></td>
-<td>Number of principal components from <code>--pc_map</code> to use as covariates.</td>
+<td><code>10</code></td>
+<td>PCs used as covariates and for the null strata in a PC-adjusted run.</td>
+</tr>
+<tr>
+<td><code>--pca_n_pcs</code></td>
+<td>integer</td>
+<td><code>20</code></td>
+<td>PCs computed by PLINK2.</td>
+</tr>
+<tr>
+<td><code>--pca_maf</code>, <code>--pca_geno</code>, <code>--pca_mind</code>, <code>--pca_r2</code></td>
+<td>number</td>
+<td><code>0.05</code>, <code>0.02</code>, <code>0.05</code>, <code>0.2</code></td>
+<td>PCA variant QC, sample QC and LD-pruning thresholds.</td>
+</tr>
+<tr>
+<td><code>--pca_lrld_file</code></td>
+<td>string or null</td>
+<td>Not set</td>
+<td>Long-range LD regions for builds other than GRCh37.</td>
+</tr>
+<tr>
+<td><code>--null_data</code></td>
+<td>string or null</td>
+<td>Not set</td>
+<td>Null tensor to use instead of creating one; checked against the real tensor and the design.</td>
+</tr>
+<tr>
+<td><code>--null_n_strata</code></td>
+<td>integer</td>
+<td><code>10</code></td>
+<td>PC-propensity strata of the null permutation.</td>
 </tr>
 <tr>
 <td><code>--chrx_include_sex_chroms</code></td>
@@ -1209,7 +1246,7 @@
 </tr>
 </tbody>
 </table>
-<p><code>--pc_map</code> and <code>--num_pcs</code> supply population-structure covariates to training and explanation. The framework <a href="https://lescailab.github.io/sieve-project/command-reference/">command reference</a> describes how those covariates enter the model.</p>
+<p>The PC table reaches every training, explanation and null-creation step. The framework <a href="https://lescailab.github.io/sieve-project/command-reference/">command reference</a> describes how the covariates enter the model.</p>
 <p>Generic nf-core-derived options such as <code>--email</code>, <code>--help</code>, <code>--version</code>, <code>--monochrome_logs</code> and the <code>--config_profile_*</code> family behave as in other nf-core-derived pipelines and are listed in <code>nextflow_schema.json</code>.</p>
 <h2 id="resource-labels">Resource labels<a class="headerlink" href="#resource-labels" title="Permanent link">&para;</a></h2>
 <p><code>conf/base.config</code> defines labels used by modules:</p>
@@ -1338,10 +1375,10 @@ pipeline_info/nf_core_sieve_software_versions.yml
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "content.code.copy"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>

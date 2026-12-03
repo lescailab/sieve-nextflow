@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -29,10 +29,10 @@
       
     
     
-      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -926,6 +926,18 @@ sample2 1
 <td>Existing <code>.yaml</code> or <code>.yml</code></td>
 <td>Required with <code>--best_checkpoint</code></td>
 </tr>
+<tr>
+<td>PC table</td>
+<td><code>--pc_map</code></td>
+<td>Existing file</td>
+<td>PCA (with <code>--run_pca false</code>)</td>
+</tr>
+<tr>
+<td>Null tensor</td>
+<td><code>--null_data</code></td>
+<td>Existing <code>.pt</code>, design check</td>
+<td>Null creation</td>
+</tr>
 </tbody>
 </table>
 <p>The validator rejects <code>--best_checkpoint</code> without <code>--checkpoint_config</code>, and rejects <code>--checkpoint_config</code> without <code>--best_checkpoint</code>.</p>
@@ -939,6 +951,7 @@ sample2 1
 <p>If none are supplied, the workflow runs <code>SIEVE_DOWNLOAD_REFERENCES</code> to fetch all three. If any subset is supplied, the missing ones are represented internally as absent (not downloaded). The workflow does not perform partial downloads when at least one reference is already provided.</p>
 <h2 id="input-privacy">Input privacy<a class="headerlink" href="#input-privacy" title="Permanent link">&para;</a></h2>
 <p>Keep real dataset paths, cohort identifiers, and phenotype labels out of committed files. Use placeholders in shared documentation and local parameter files for execution.</p>
+<p>A run can start from tensors alone, so the VCF never leaves the machine where it was produced: see "Tensor-only route" in <code>docs/usage.md</code>.</p>
 
 
 
@@ -994,10 +1007,10 @@ sample2 1
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "content.code.copy"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>

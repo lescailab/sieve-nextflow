@@ -89,7 +89,9 @@ END_VERSIONS
     def trainParamMapStub = train_params instanceof Map ? train_params : [:]
     def splitArgsStub = split_file ? "--split-file ${split_file}" : "--val-split ${val_split}"
     def pcArgsStub = pc_map ? "--pc-map ${pc_map} --num-pcs ${trainParamMapStub.num_pcs}" : ''
+    def argsStub = task.ext.args ?: ''
     """
+    # sieve-train extra options: ${argsStub}
     # sieve-train split options: ${splitArgsStub}
     # sieve-train PC options: ${pcArgsStub}
     mkdir -p train_output

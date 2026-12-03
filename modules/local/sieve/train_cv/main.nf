@@ -68,7 +68,9 @@ END_VERSIONS
 
     stub:
     def pcArgsStub = pc_map ? "--pc-map ${pc_map}" : ''
+    def argsStub = task.ext.args ?: ''
     """
+    # sieve-train extra options: ${argsStub}
     # sieve-train PC options: ${pcArgsStub}
     mkdir -p cv_output
 

@@ -258,6 +258,12 @@
                     "description": "Inverse-frequency class weighting strategy (forwarded to sieve-train --class-weighting). Built-in default auto; the --best_params file or the selected grid run can set it, and a value given at launch overrides both.",
                     "hidden": true
                 },
+                "chromosome_embedding": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Build the model with the chromosome embedding (the framework default). False passes --no-chromosome-embedding to every training step, which builds the model with the relative-position bucket only. Explanation rebuilds the architecture recorded in the training config.",
+                    "hidden": true
+                },
                 "train_lr": {
                     "type": ["number", "null"],
                     "description": "Optional fixed learning rate. When set together with --train_lambda_attr and --train_latent_dim the grid search is skipped.",
@@ -449,8 +455,8 @@
                 },
                 "chrx_include_sex_chroms": {
                     "type": "boolean",
-                    "default": false,
-                    "description": "Include sex chromosomes in the corrected output of sieve-correct-chrx-bias (--include-sex-chroms).",
+                    "default": true,
+                    "description": "Keep chrX and chrY in the corrected rankings, flagged and normalised per chromosome (--include-sex-chroms). The pipeline always calibrates against the null with delta_rank, which removes the ploidy-driven chrX inflation, so excluding sex chromosomes only discards X-linked signal.",
                     "hidden": true
                 },
                 "grid_lr": {

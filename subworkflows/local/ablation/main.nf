@@ -80,8 +80,8 @@ workflow ABLATION {
         .map { meta, _results, config, checkpoint ->
             tuple(meta, checkpoint, config)
         }
-        .combine(ch_preprocessed_keyed.join(ch_pc_map_keyed, by: 0).map { _cohort_id, preprocessed, pc_map -> tuple(preprocessed, pc_map) })
-        .map { meta, checkpoint, config, preprocessed, pc_map ->
+        .combine(ch_preprocessed_keyed.join(ch_pc_map_keyed, by: 0).join(ch_sex_map_keyed, by: 0).map { _cohort_id, preprocessed, pc_map, sex_map -> tuple(preprocessed, pc_map, sex_map) })
+        .map { meta, checkpoint, config, preprocessed, pc_map, sex_map ->
             tuple(
                 [id: meta.id, run_id: "explain_ablation_${meta.level}", stage: 'ablation', level: meta.level],
                 checkpoint,
@@ -89,7 +89,8 @@ workflow ABLATION {
                 preprocessed,
                 false,
                 pc_map,
-                numPcs
+                numPcs,
+                sex_map
             )
         }
 
@@ -127,8 +128,8 @@ workflow ABLATION {
         .map { meta, _results, config, checkpoint ->
             tuple(meta, checkpoint, config)
         }
-        .combine(ch_null_preprocessed_keyed.join(ch_pc_map_keyed, by: 0).map { _cohort_id, preprocessed_null, pc_map -> tuple(preprocessed_null, pc_map) })
-        .map { meta, checkpoint, config, preprocessed_null, pc_map ->
+        .combine(ch_null_preprocessed_keyed.join(ch_pc_map_keyed, by: 0).join(ch_sex_map_keyed, by: 0).map { _cohort_id, preprocessed_null, pc_map, sex_map -> tuple(preprocessed_null, pc_map, sex_map) })
+        .map { meta, checkpoint, config, preprocessed_null, pc_map, sex_map ->
             tuple(
                 [id: meta.id, run_id: "explain_null_ablation_${meta.level}", stage: 'ablation_null', level: meta.level],
                 checkpoint,
@@ -136,7 +137,8 @@ workflow ABLATION {
                 preprocessed_null,
                 true,
                 pc_map,
-                numPcs
+                numPcs,
+                sex_map
             )
         }
 

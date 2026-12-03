@@ -163,8 +163,9 @@ workflow TRAIN_AND_EXPLAIN {
         ch_explain_real_input = ch_best_checkpoint_keyed
             .join(ch_preprocessed_keyed, by: 0)
             .join(ch_pc_map_keyed, by: 0)
-            .map { key, checkpoint, config, preprocessed, pc_map ->
-                tuple([id: key, run_id: 'explain_real', stage: 'explain', level: params.default_train_level], checkpoint, config, preprocessed, false, pc_map, numPcs)
+            .join(ch_sex_map_keyed, by: 0)
+            .map { key, checkpoint, config, preprocessed, pc_map, sex_map ->
+                tuple([id: key, run_id: 'explain_real', stage: 'explain', level: params.default_train_level], checkpoint, config, preprocessed, false, pc_map, numPcs, sex_map)
             }
 
         SIEVE_EXPLAIN_REAL(ch_explain_real_input)
@@ -273,8 +274,9 @@ workflow TRAIN_AND_EXPLAIN {
         ch_null_explain_input = ch_null_model_keyed
             .join(ch_null_preprocessed_keyed, by: 0)
             .join(ch_pc_map_keyed, by: 0)
-            .map { key, checkpoint, config, preprocessed_null, pc_map ->
-                tuple([id: key, run_id: 'explain_null', stage: 'null_baseline', level: params.default_train_level], checkpoint, config, preprocessed_null, true, pc_map, numPcs)
+            .join(ch_sex_map_keyed, by: 0)
+            .map { key, checkpoint, config, preprocessed_null, pc_map, sex_map ->
+                tuple([id: key, run_id: 'explain_null', stage: 'null_baseline', level: params.default_train_level], checkpoint, config, preprocessed_null, true, pc_map, numPcs, sex_map)
             }
 
         SIEVE_EXPLAIN_NULL(ch_null_explain_input)

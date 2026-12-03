@@ -7,7 +7,7 @@ process SIEVE_EXPLAIN {
     container "${(workflow.containerEngine in ['singularity', 'apptainer']) && !task.ext.singularity_pull_docker_container ? 'oras://ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f' : 'ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f'}"
 
     input:
-    tuple val(meta), path(checkpoint), path(config), path(preprocessed), val(is_null_baseline), path(pc_map), val(num_pcs)
+    tuple val(meta), path(checkpoint), path(config), path(preprocessed), val(is_null_baseline), path(pc_map), val(num_pcs), path(sex_map)
 
     output:
     tuple val(meta), path('sieve_variant_rankings.csv'), path('sieve_gene_rankings.csv'), path('sieve_interactions.csv'), emit: rankings
@@ -26,6 +26,13 @@ process SIEVE_EXPLAIN {
 
     cp ${checkpoint} _exp_dir/best_model.pt
     cp ${config} _exp_dir/config.yaml
+
+    # sieve-explain reads the sex map from the path recorded in the training
+    # config, a file name of the training task that does not exist here. Point
+    # the copy of the config at the sex map staged for this task.
+    if grep -q '^sex_map:' _exp_dir/config.yaml; then
+        sed -i 's|^sex_map:.*|sex_map: ${sex_map}|' _exp_dir/config.yaml
+    fi
 
     sieve-explain \\
         --experiment-dir _exp_dir \\

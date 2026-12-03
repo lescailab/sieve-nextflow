@@ -21,7 +21,10 @@ input[0] = [
     file("${projectDir}/assets/testdata/component_fixtures/cv/cv_output/fold_0/best_model.pt", checkIfExists: true),
     file("${projectDir}/assets/testdata/test_model/L3_run/config.yaml", checkIfExists: true),
     file("${projectDir}/assets/testdata/small_reprocessed_test.pt", checkIfExists: true),
-    false
+    false,
+    [],
+    0,
+    file("${projectDir}/assets/testdata/sex_map.tsv", checkIfExists: true)
 ]
                 """
             }

@@ -47,7 +47,7 @@ nextflow_pipeline {
                 vcf = null
                 phenotypes = null
                 infer_sex = false
-                sex_map = null
+                sex_map = "${projectDir}/assets/testdata/sex_map.tsv"
                 preprocessed_data = "${projectDir}/assets/testdata/small_reprocessed_test.pt"
                 best_params = null
                 best_checkpoint = "${projectDir}/assets/testdata/component_fixtures/cv/cv_output/fold_1/best_model.pt"
@@ -216,7 +216,7 @@ nextflow_pipeline {
                 vcf = null
                 phenotypes = null
                 infer_sex = false
-                sex_map = null
+                sex_map = "${projectDir}/assets/testdata/sex_map.tsv"
                 preprocessed_data = "${projectDir}/assets/testdata/small_reprocessed_test.pt"
                 best_params = null
                 best_checkpoint = "${projectDir}/assets/testdata/component_fixtures/cv/cv_output/fold_1/best_model.pt"

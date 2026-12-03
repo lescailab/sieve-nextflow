@@ -42,7 +42,7 @@ workflow PREPROCESS {
     def needBestCheckpoint = targetCv || needExplain
     def needBestParams = targetGrid || targetAblation || targetNull || (needBestCheckpoint && !useProvidedBestCheckpoint)
     def needPreprocessed = targetPreprocess || needBestParams || needExplain || (needBestCheckpoint && !useProvidedBestCheckpoint)
-    def needSexMap = targetSex || needBestParams || (needPreprocessed && !useProvidedPreprocessed)
+    def needSexMap = targetSex || needBestParams || needExplain || (needPreprocessed && !useProvidedPreprocessed)
 
     //
     // Sex map: infer or use provided

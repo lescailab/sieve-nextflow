@@ -1,6 +1,8 @@
 # Inputs
 
-This page distinguishes required raw inputs from optional shortcut artifacts.
+This page distinguishes required raw inputs from optional shortcut artefacts.
+
+The pipeline-level `--input` parameter is inherited from the nf-core template and is not consumed by this pipeline. Supply inputs through `--vcf` and `--phenotypes`; the pipeline does not support an input samplesheet. This parameter is unrelated to any internal input option exposed by the underlying SIEVE tools.
 
 ## Raw inputs
 
@@ -51,14 +53,16 @@ sieve-infer-sex --vcf <vcf> --output-dir infer_sex_diagnostics --genome-build <b
 
 `--known_sex` is only passed to sex inference for concordance checking. It does not replace `--sex_map`.
 
-## Shortcut artifacts
+## Shortcut artefacts
 
-| Artifact | Parameter | Format check | Used to skip |
+| Artefact | Parameter | Format check | Used to skip |
 | --- | --- | --- | --- |
 | Preprocessed tensor | `--preprocessed_data` | Existing `.pt` | VCF preprocessing |
 | Best parameter file | `--best_params` | Existing `.yaml` or `.yml` | Grid search |
 | Best checkpoint | `--best_checkpoint` | Existing `.pt` | CV checkpoint training and selection |
 | Checkpoint config | `--checkpoint_config` | Existing `.yaml` or `.yml` | Required with `--best_checkpoint` |
+| PC table | `--pc_map` | Existing file | PCA (with `--run_pca false`) |
+| Null tensor | `--null_data` | Existing `.pt`, design check | Null creation |
 
 The validator rejects `--best_checkpoint` without `--checkpoint_config`, and rejects `--checkpoint_config` without `--best_checkpoint`.
 
@@ -75,3 +79,5 @@ If none are supplied, the workflow runs `SIEVE_DOWNLOAD_REFERENCES` to fetch all
 ## Input privacy
 
 Keep real dataset paths, cohort identifiers, and phenotype labels out of committed files. Use placeholders in shared documentation and local parameter files for execution.
+
+A run can start from tensors alone, so the VCF never leaves the machine where it was produced: see "Tensor-only route" in `docs/usage.md`.

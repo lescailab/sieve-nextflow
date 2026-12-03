@@ -32,6 +32,10 @@ input:
       type: channel
       description: "Channel of keyed hyperparameter maps. Structure: [ val(cohort_id),
         val(params_map) ]"
+  - ch_pc_map_keyed:
+      type: channel
+      description: "Channel of keyed principal-component tables. Structure: [ val(cohort_id),
+        path(pc_map) ]"
   - ch_null_preprocessed_keyed:
       type: channel
       description: "Channel of keyed null-baseline tensors. Structure: [ val(cohort_id),
@@ -70,6 +74,9 @@ output:
   - published_ablation_comparison:
       type: channel
       description: Channel of files and plots published under the ablation comparison output tree.
+  - published_co2:
+      type: channel
+      description: Channel of CodeCarbon emissions files.
   - versions:
       type: channel
       description: Channel of software version entries emitted by nested modules.

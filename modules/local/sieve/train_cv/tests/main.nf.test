@@ -20,9 +20,12 @@ input[0] = [
     [ id: 'cohort', run_id: 'cv_main', level: 'L3' ],
     file("${projectDir}/assets/testdata/small_reprocessed_test.pt", checkIfExists: true),
     file("${projectDir}/assets/testdata/sex_map.tsv", checkIfExists: true),
-    file("${projectDir}/assets/testdata/test_model/L3_run/config.yaml", checkIfExists: true),
+    [ epochs: 100, batch_size: 16, chunk_size: 3000, aggregation_method: 'mean', seed: 42, device: 'cuda',
+      early_stopping: 15, class_weighting: 'off', lr: 0.00001, lambda_attr: 0.1, latent_dim: 32,
+      num_heads: 4, classifier_type: 'flatten', num_pcs: 0 ],
     'L3',
-    2
+    2,
+    []
 ]
                 """
             }

@@ -3,6 +3,24 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.0.0 - 2026-12-03
+
+### `Added`
+
+- SIEVE 1.4.0 container.
+- Population-structure design: `--run_pca` computes ancestry PCs from the VCF with PLINK2 (exome protocol), or `--pc_map` supplies a PC table; `--num_pcs` sets the number of PCs used by training, explanation and the null.
+- Stratified null: labels are permuted within strata of PC-based case propensity (`--null_n_strata`); a null tensor made elsewhere is given with `--null_data` and checked against the PC design.
+- Null training on the partition of the best cross-validation fold (`--null_use_best_fold_split`).
+- `--chromosome_embedding` option for the chromosome embedding of the model.
+- `RESOLVE_TRAINING_PARAMS` subworkflow: training parameters come from the grid search, a parameter file (`--best_params`) or `--train_*` values; values given at launch take precedence over file values.
+- Publication of training histories, fold metadata, null creation logs and CodeCarbon emissions files.
+- Runs starting from tensors without a VCF (`--preprocessed_data`, `--sex_map`, `--pc_map`).
+
+### `Changed`
+
+- `--chrx_include_sex_chroms` defaults to `true`.
+- The sex map is passed to the explanation step.
+
 ## v1.1.0dev - 2026-05-25
 
 Sync with upstream `sieve-project` v1.2.0 → v1.3.0 and add execution shortcuts.

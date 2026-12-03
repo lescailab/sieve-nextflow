@@ -1,0 +1,106 @@
+nextflow_process {
+
+    name "Test Process PLINK2_EXOME_PCA"
+    script "../main.nf"
+    process "PLINK2_EXOME_PCA"
+    config "./nextflow.config"
+
+    tag "modules"
+    tag "local"
+    tag "plink2_exome_pca"
+
+    // Synthetic cohort: 60 unrelated samples, about 7000 SNVs; pca_s60 lacks 10% of
+    // its genotypes, so --mind 0.05 removes it from the PCA.
+    def cohortInput = """
+input[0] = [
+    [ id: 'cohort' ],
+    file("\${projectDir}/assets/testdata/pca_qc_test.vcf.gz", checkIfExists: true),
+    file("\${projectDir}/assets/testdata/pca_qc_test_phenotypes.tsv", checkIfExists: true)
+]
+input[1] = file("\${projectDir}/assets/pca/long_range_ld_grch37.txt", checkIfExists: true)
+input[2] = 5
+"""
+
+    test("stub run") {
+
+        options "-stub"
+
+        when {
+            process {
+                """
+input[0] = [
+    [ id: 'cohort' ],
+    file("${projectDir}/assets/testdata/small_test_data.vcf.gz", checkIfExists: true),
+    file("${projectDir}/assets/testdata/small_test_data_phenotypes.tsv", checkIfExists: true)
+]
+input[1] = file("${projectDir}/assets/pca/long_range_ld_grch37.txt", checkIfExists: true)
+input[2] = 10
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert process.out.sscore != null },
+                { assert process.out.phenotypes != null },
+                { assert process.out.versions != null }
+            )
+        }
+    }
+
+    test("sample removed by PCA sample QC stops the run by default") {
+
+        when {
+            process { cohortInput }
+        }
+
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert (process.stdout + process.stderr).join('\n').contains('removed 1 sample(s) from the PCA') },
+                { assert (process.stdout + process.stderr).join('\n').contains('pca_s60') }
+            )
+        }
+    }
+
+    test("sample removed by PCA sample QC is left out with exclude_failed") {
+
+        config "./exclude.config"
+
+        when {
+            process { cohortInput }
+        }
+
+        then {
+            def excluded = path(process.out.excluded[0][1]).readLines()
+            def phenotypeIds = path(process.out.phenotypes[0][1]).readLines().collect { line -> line.split('\t')[0] }
+            def scoredIds = path(process.out.sscore[0][1]).readLines().drop(1).collect { line -> line.split('\t')[1] }
+            assertAll(
+                { assert process.success },
+                { assert excluded == ['pca_s60'] },
+                { assert phenotypeIds.size() == 59 },
+                { assert !phenotypeIds.contains('pca_s60') },
+                { assert scoredIds.toSet() == phenotypeIds.toSet() }
+            )
+        }
+    }
+
+    test("a zero threshold reaches PLINK2 as zero") {
+
+        config "./geno_zero.config"
+
+        when {
+            process { cohortInput }
+        }
+
+        then {
+            def script = path(process.out.versions[0]).getParent().resolve('.command.sh').text
+            assertAll(
+                { assert process.success },
+                { assert script.contains('--geno 0 ') },
+                { assert path(process.out.excluded[0][1]).readLines().isEmpty() }
+            )
+        }
+    }
+}

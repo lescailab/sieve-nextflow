@@ -4,16 +4,25 @@ Reproducibility comes from pinning the pipeline revision, recording parameters, 
 
 ## Pin the pipeline revision
 
-For released versions:
+`-r` with a release tag selects a fixed revision of the pipeline:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r <release> \
+  -r 1.0.0 \
   -profile docker,gpu \
   -params-file params.yml
 ```
 
-For local development, record the Git commit used for the run.
+`-r dev` selects the development branch, which moves as commits are merged. To run a development revision reproducibly, give the full commit SHA:
+
+```bash
+nextflow run lescailab/sieve-nextflow \
+  -r <commit-sha> \
+  -profile docker,gpu \
+  -params-file params.yml
+```
+
+Record that SHA alongside the results. For a local checkout, record the checked-out Git commit used for the run.
 
 ## Use parameter files
 
@@ -23,6 +32,7 @@ Keep run parameters in YAML or JSON:
 vcf: /path/to/data.vcf.gz
 phenotypes: /path/to/phenotypes.tsv
 genome_build: GRCh38
+pca_lrld_file: /path/to/long_range_ld_grch38.txt
 cohort_id: cohort_a
 outdir: results
 train_device: cuda
@@ -50,7 +60,7 @@ These files document runtime parameters, software versions, process timing, and 
 Local modules point to a pinned container image:
 
 ```text
-ghcr.io/lescailab/sieve-container:97c6b69bbe1c73b2
+ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f
 ```
 
 Use a container profile for portable execution:
@@ -79,12 +89,13 @@ Relevant defaults:
 
 Keep these values fixed when comparing runs.
 
-## Resume behavior
+## Resume behaviour
 
 Nextflow `-resume` can reuse previous task outputs:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
+  -r 1.0.0 \
   -profile docker,gpu \
   -params-file params.yml \
   -resume
@@ -96,5 +107,5 @@ Use `-resume` only when the work directory is preserved and the command still de
 
 - Validation references can be downloaded automatically when none are supplied. For fixed analyses, provide versioned local reference files with `--clinvar_tsv`, `--gwas_tsv`, and `--go_mapping_json`.
 - `--publish_dir_mode move` can remove files from work directories. The default is `copy`.
-- CPU and GPU training may not produce identical floating-point behavior.
+- CPU and GPU training may not produce identical floating-point behaviour.
 - `--execute_step` can alter which upstream channels are created and therefore which outputs exist.

@@ -1,0 +1,110 @@
+nextflow_process {
+
+    name "Test Process SIEVE_CHECK_NULL_DESIGN"
+    script "../main.nf"
+    process "SIEVE_CHECK_NULL_DESIGN"
+    config "./nextflow.config"
+
+    tag "modules"
+    tag "local"
+    tag "check_null_design"
+
+    test("stub run") {
+
+        options "-stub"
+
+        when {
+            process {
+                """
+input[0] = [
+    [ id: 'cohort' ],
+    file("${projectDir}/assets/testdata/small_reprocessed_test.pt", checkIfExists: true),
+    file("${projectDir}/assets/testdata/small_reprocessed_test.pt", checkIfExists: true),
+    file("${projectDir}/assets/testdata/pc_map.tsv", checkIfExists: true),
+    3
+]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success }
+            )
+        }
+    }
+
+    // Fixtures: a 12-sample tensor, a stratified null made from it by sieve-create-null-baseline,
+    // and a copy of that null with one genotype changed.
+
+    test("null made from the real tensor with the run's PC table passes") {
+
+        when {
+            process {
+                """
+input[0] = [
+    [ id: 'cohort' ],
+    file("${projectDir}/assets/testdata/null_check_real.pt", checkIfExists: true),
+    file("${projectDir}/assets/testdata/null_check_null.pt", checkIfExists: true),
+    file("${projectDir}/assets/testdata/null_check_pc_map.tsv", checkIfExists: true),
+    2
+]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success }
+            )
+        }
+    }
+
+    test("null whose genotypes differ from the real tensor is rejected") {
+
+        when {
+            process {
+                """
+input[0] = [
+    [ id: 'cohort' ],
+    file("${projectDir}/assets/testdata/null_check_real.pt", checkIfExists: true),
+    file("${projectDir}/assets/testdata/null_check_null_altered.pt", checkIfExists: true),
+    file("${projectDir}/assets/testdata/null_check_pc_map.tsv", checkIfExists: true),
+    2
+]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert (process.stdout + process.stderr).join('\\n').contains("content_except_labels") }
+            )
+        }
+    }
+
+    test("null stratified on a different PC table is rejected") {
+
+        when {
+            process {
+                """
+input[0] = [
+    [ id: 'cohort' ],
+    file("${projectDir}/assets/testdata/null_check_real.pt", checkIfExists: true),
+    file("${projectDir}/assets/testdata/null_check_null.pt", checkIfExists: true),
+    file("${projectDir}/assets/testdata/pc_map.tsv", checkIfExists: true),
+    2
+]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert (process.stdout + process.stderr).join('\\n').contains("pc_map_sha256") }
+            )
+        }
+    }
+}

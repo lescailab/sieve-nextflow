@@ -47,7 +47,7 @@ nextflow_pipeline {
                 vcf = null
                 phenotypes = null
                 infer_sex = false
-                sex_map = null
+                sex_map = "${projectDir}/assets/testdata/sex_map.tsv"
                 preprocessed_data = "${projectDir}/assets/testdata/small_reprocessed_test.pt"
                 best_params = null
                 best_checkpoint = "${projectDir}/assets/testdata/component_fixtures/cv/cv_output/fold_1/best_model.pt"
@@ -100,7 +100,11 @@ nextflow_pipeline {
                 { assert new File("$outputDir/cohort/real_experiments/L2/training/ablation_L2_selection_payload/results.yaml").exists() },
                 { assert new File("$outputDir/cohort/real_experiments/L3/training/ablation_L3_selection_payload/results.yaml").exists() },
                 { assert !new File("$outputDir/cohort/real_experiments/L3/training/best_checkpoint.pt").exists() },
-                { assert !new File("$outputDir/cohort/null_baselines").exists() },
+                // Ablation trains one null model per level; the main-model null is not trained.
+                { assert new File("$outputDir/cohort/null_baselines/L0/training/null_ablation_L0_selection_payload").exists() },
+                { assert new File("$outputDir/cohort/null_baselines/L3/training/null_ablation_L3_selection_payload").exists() },
+                { assert !new File("$outputDir/cohort/null_baselines/L3/training/best_model.pt").exists() },
+                { assert !new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").readLines().contains("SIEVE_TRAIN_SINGLE_NULL:") },
                 { assert !new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").text.contains("SIEVE_INFER_SEX") },
                 { assert !new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").text.contains("SIEVE_PREPROCESS") },
                 { assert !new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").text.contains("SIEVE_SELECT_BEST_PARAMS") },
@@ -216,7 +220,7 @@ nextflow_pipeline {
                 vcf = null
                 phenotypes = null
                 infer_sex = false
-                sex_map = null
+                sex_map = "${projectDir}/assets/testdata/sex_map.tsv"
                 preprocessed_data = "${projectDir}/assets/testdata/small_reprocessed_test.pt"
                 best_params = null
                 best_checkpoint = "${projectDir}/assets/testdata/component_fixtures/cv/cv_output/fold_1/best_model.pt"
@@ -235,6 +239,239 @@ nextflow_pipeline {
                 { assert new File("$outputDir/cohort/validation/validation_output/validation_report.yaml").exists() },
                 { assert !new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").text.contains("SIEVE_DOWNLOAD_REFERENCES") },
                 { assert !new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").text.contains("SIEVE_SELECT_BEST_PARAMS") }
+            )
+        }
+    }
+
+    test("PC-adjusted design with stratified null and best-fold split - stub run") {
+
+        config "../conf/test.config"
+        options "-stub-run"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                pc_map = "${projectDir}/assets/testdata/pc_map.tsv"
+                num_pcs = 3
+                null_n_strata = 2
+                cv_folds = 2
+                train_lr = 0.0001
+                train_lambda_attr = 0.1
+                train_latent_dim = 64
+                execute_step = "preprocess,cv,explain,null"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                { assert new File("$outputDir/cohort/null_baselines/L3/null_dataset").exists() },
+                { assert new File("$outputDir/cohort/null_baselines/L3/training/best_model.pt").exists() },
+                { assert new File("$outputDir/cohort/co2").exists() },
+                { assert new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").text.contains("SIEVE_SELECT_BEST_CHECKPOINT") }
+            )
+        }
+    }
+
+    test("chromosome embedding disabled - stub run") {
+
+        config "../conf/test.config"
+        options "-stub-run"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                chromosome_embedding = false
+                train_lr = 0.0001
+                train_lambda_attr = 0.1
+                train_latent_dim = 64
+                execute_step = "preprocess,cv"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                { assert new File("$outputDir/cohort/real_experiments/L3/training/best_checkpoint.pt").exists() }
+            )
+        }
+    }
+
+    test("tensor-only start with provided PC table and null tensor - stub run") {
+
+        config "../conf/test.config"
+        options "-stub-run"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                vcf = null
+                phenotypes = null
+                infer_sex = false
+                sex_map = "${projectDir}/assets/testdata/sex_map.tsv"
+                pc_map = "${projectDir}/assets/testdata/pc_map.tsv"
+                num_pcs = 3
+                run_pca = false
+                preprocessed_data = "${projectDir}/assets/testdata/small_reprocessed_test.pt"
+                null_data = "${projectDir}/assets/testdata/small_reprocessed_test.pt"
+                best_params = "${projectDir}/assets/testdata/test_model/L3_run/config.yaml"
+                cv_folds = 2
+                execute_step = "cv,explain,null"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                { assert new File("$outputDir/cohort/null_baselines/L3/null_dataset").exists() },
+                { assert !new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").text.contains("PLINK2_EXOME_PCA") },
+                { assert !new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").text.contains("SIEVE_PREPROCESS") }
+            )
+        }
+    }
+
+    test("run_pca together with pc_map - rejected") {
+
+        config "../conf/test.config"
+        options "-stub-run"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                run_pca = true
+                pc_map = "${projectDir}/assets/testdata/pc_map.tsv"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.failed },
+                { assert (workflow.stdout + workflow.stderr).join('\n').contains("are alternatives") }
+            )
+        }
+    }
+
+    test("null_data with run_pca - rejected") {
+
+        config "../conf/test.config"
+        options "-stub-run"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                run_pca = true
+                genome_build = "GRCh37"
+                null_data = "${projectDir}/assets/testdata/small_reprocessed_test.pt"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.failed },
+                { assert (workflow.stdout + workflow.stderr).join('\n').contains("must be checked against the PC table") }
+            )
+        }
+    }
+
+    test("tensor start without sex_map - rejected") {
+
+        config "../conf/test.config"
+        options "-stub-run"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                vcf = null
+                phenotypes = null
+                infer_sex = false
+                sex_map = null
+                run_pca = false
+                preprocessed_data = "${projectDir}/assets/testdata/small_reprocessed_test.pt"
+                execute_step = "cv"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.failed },
+                { assert (workflow.stdout + workflow.stderr).join('\n').contains("needs --sex_map") }
+            )
+        }
+    }
+
+    test("GRCh38 PCA without exclusion regions - rejected") {
+
+        config "../conf/test.config"
+        options "-stub-run"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                run_pca = true
+                genome_build = "GRCh38"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.failed },
+                { assert (workflow.stdout + workflow.stderr).join('\n').contains("pca_lrld_file") }
+            )
+        }
+    }
+
+    // Command shapes shown in README.md and docs/usage.md, run through argument validation.
+    test("documented GRCh38 raw-input run with a long-range LD list - stub run") {
+
+        config "../conf/test.config"
+        options "-stub-run"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                genome_build = "GRCh38"
+                run_pca = true
+                pca_lrld_file = "${projectDir}/assets/pca/long_range_ld_grch37.txt"
+                execute_step = "preprocess"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                { assert new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").text.contains("PLINK2_EXOME_PCA") },
+                { assert new File("$outputDir/cohort/data/cohort_pc_map.tsv").exists() },
+                { assert new File("$outputDir/cohort/data/preprocessed.pt").exists() }
+            )
+        }
+    }
+
+    test("documented explanation from downstream artefacts with a PC table - stub run") {
+
+        config "../conf/test.config"
+        options "-stub-run"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                vcf = null
+                phenotypes = null
+                infer_sex = false
+                run_pca = false
+                pc_map = "${projectDir}/assets/testdata/pc_map.tsv"
+                num_pcs = 3
+                preprocessed_data = "${projectDir}/assets/testdata/small_reprocessed_test.pt"
+                sex_map = "${projectDir}/assets/testdata/sex_map.tsv"
+                best_checkpoint = "${projectDir}/assets/testdata/component_fixtures/cv/cv_output/fold_1/best_model.pt"
+                checkpoint_config = "${projectDir}/assets/testdata/test_model/L3_run/config.yaml"
+                execute_step = "explain"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                { assert new File("$outputDir/cohort/real_experiments/L3/attributions/explain_output/sieve_variant_rankings.csv").exists() }
             )
         }
     }

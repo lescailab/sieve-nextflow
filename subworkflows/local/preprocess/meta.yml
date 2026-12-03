@@ -1,6 +1,6 @@
 name: PREPROCESS
 description: Prepare all upstream SIEVE artifacts including sex maps, preprocessed
-  tensors, best parameters, and reference resources.
+  tensors, principal-component tables, and reference resources.
 keywords:
   - sieve
   - preprocess
@@ -9,8 +9,8 @@ keywords:
 components:
   - sieve/infer/sex
   - sieve/preprocess
-  - sieve/train/single
-  - sieve/select/best/params
+  - plink2/exome/pca
+  - sieve/pc/table
   - sieve/download/references
   - sieve/emit/sex/map
 input:
@@ -32,12 +32,15 @@ output:
   - sex_map_keyed:
       type: channel
       description: Keyed channel of sex maps.
-  - best_params_path_keyed:
+  - pc_map:
       type: channel
-      description: Keyed channel of selected hyperparameter YAML files.
-  - best_params_map_keyed:
+      description: "Channel of principal-component tables. Structure: [ val(meta), path(pc_map) ]"
+  - pc_map_keyed:
       type: channel
-      description: Keyed channel of parsed hyperparameter maps.
+      description: Keyed channel of principal-component tables.
+  - pca_outputs:
+      type: channel
+      description: Channel of PLINK2 PCA output files.
   - ref_clinvar:
       type: channel
       description: Channel of ClinVar reference resources.

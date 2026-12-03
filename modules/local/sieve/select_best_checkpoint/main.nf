@@ -3,13 +3,14 @@ process SIEVE_SELECT_BEST_CHECKPOINT {
     label 'process_low'
 
     conda "${moduleDir}/environment.yml"
-    container "${(workflow.containerEngine in ['singularity', 'apptainer']) && !task.ext.singularity_pull_docker_container ? 'oras://ghcr.io/lescailab/sieve-container:97c6b69bbe1c73b2' : 'ghcr.io/lescailab/sieve-container:97c6b69bbe1c73b2'}"
+    container "${(workflow.containerEngine in ['singularity', 'apptainer']) && !task.ext.singularity_pull_docker_container ? 'oras://ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f' : 'ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f'}"
 
     input:
     tuple val(meta), path(cv_output), path(cv_results)
 
     output:
     tuple val(meta), path('best_checkpoint.pt'), path('best_fold_config.yaml'), path('best_fold_id.txt'), path('cv_folds_summary.tsv'), emit: best_checkpoint
+    tuple val(meta), path('best_fold_info.yaml'), emit: best_fold_info
     path "versions.yml", emit: versions, topic: 'versions'
     when:
     task.ext.when == null || task.ext.when
@@ -33,7 +34,8 @@ process SIEVE_SELECT_BEST_CHECKPOINT {
         --out-best-checkpoint best_checkpoint.pt \
         --out-best-config best_fold_config.yaml \
         --out-best-fold-id best_fold_id.txt \
-        --out-summary cv_folds_summary.tsv
+        --out-summary cv_folds_summary.tsv \
+        --out-best-fold-info best_fold_info.yaml
 
     python - <<'PY' > .python_version.tmp
 import sys
@@ -56,6 +58,12 @@ fold: 2
 EOF_CONFIG
 
     echo "fold_2" > best_fold_id.txt
+
+    cat <<'EOF_FOLD_INFO' > best_fold_info.yaml
+fold: 2
+train_sample_indices: [0, 2, 3]
+val_sample_indices: [1]
+EOF_FOLD_INFO
 
     cat <<'EOF_SUMMARY' > cv_folds_summary.tsv
 fold_id	auc	accuracy	loss	metrics_yaml	config_yaml	checkpoint

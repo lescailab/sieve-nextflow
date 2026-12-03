@@ -7,7 +7,7 @@ process SIEVE_TRAIN_CV {
     container "${(workflow.containerEngine in ['singularity', 'apptainer']) && !task.ext.singularity_pull_docker_container ? 'oras://ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f' : 'ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f'}"
 
     input:
-    tuple val(meta), path(preprocessed), path(sex_map), val(train_params), val(level), val(cv_folds)
+    tuple val(meta), path(preprocessed), path(sex_map), val(train_params), val(level), val(cv_folds), path(pc_map)
 
     output:
     tuple val(meta), path('cv_output'), path('cv_results.yaml'), emit: cv_bundle
@@ -31,6 +31,8 @@ process SIEVE_TRAIN_CV {
             "--${cliKey} ${cliValue}"
         }
         .join(' ')
+    // PC covariates (PC-adjusted design); --num-pcs comes from train_params.
+    def pcArgs = pc_map ? "--pc-map ${pc_map}" : ''
     """
     mkdir -p cv_output
 
@@ -41,6 +43,7 @@ process SIEVE_TRAIN_CV {
         --experiment-name cv_run \
         --level ${level} \
         --cv ${cv_folds} \
+        ${pcArgs} \
         ${trainParamArgs} \
         ${args}
 
@@ -64,7 +67,9 @@ END_VERSIONS
     """
 
     stub:
+    def pcArgsStub = pc_map ? "--pc-map ${pc_map}" : ''
     """
+    # sieve-train PC options: ${pcArgsStub}
     mkdir -p cv_output
 
     for i in \$(seq 1 ${cv_folds}); do

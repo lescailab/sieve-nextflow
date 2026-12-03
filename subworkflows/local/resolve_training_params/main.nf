@@ -12,7 +12,7 @@
 include { SIEVE_EMIT_BEST_PARAMS                        } from '../../../modules/local/sieve/emit_best_params/main'
 include { SIEVE_TRAIN_SINGLE as SIEVE_TRAIN_SINGLE_GRID } from '../../../modules/local/sieve/train_single/main'
 include { SIEVE_SELECT_BEST_PARAMS                      } from '../../../modules/local/sieve/select_best_params/main'
-include { buildTrainingGrid; buildFixedTrainingParams; extractTrainingParams; gridSearchKeys; hasFixedTrainingParams; readYamlValue; resolveTrainingParams } from '../../../lib/sieve_helpers'
+include { buildTrainingGrid; buildFixedTrainingParams; effectiveNumPcs; extractTrainingParams; gridSearchKeys; hasFixedTrainingParams; readYamlValue; resolveTrainingParams } from '../../../lib/sieve_helpers'
 
 workflow RESOLVE_TRAINING_PARAMS {
 
@@ -20,6 +20,7 @@ workflow RESOLVE_TRAINING_PARAMS {
     ch_selection_meta      // channel: val([id: cohort_id])
     ch_preprocessed_keyed  // channel: [ val(cohort_id), path(preprocessed) ]
     ch_sex_map_keyed       // channel: [ val(cohort_id), path(sex_map) ]
+    ch_pc_map_keyed        // channel: [ val(cohort_id), path(pc_map) or [] ]
 
     main:
 
@@ -36,7 +37,7 @@ workflow RESOLVE_TRAINING_PARAMS {
         def paramsFile = file(providedParamsFile, checkIfExists: true)
         // The PC design is set at launch; a different value in the file is ignored.
         def fileNumPcs = readYamlValue(paramsFile, 'num_pcs')
-        def runNumPcs = params.num_pcs != null ? (params.num_pcs as Integer) : 0
+        def runNumPcs = effectiveNumPcs(params)
         if (fileNumPcs != null && (fileNumPcs as Integer) != runNumPcs) {
             log.warn("${paramsFile.name} sets num_pcs: ${fileNumPcs}; this run uses num_pcs = ${runNumPcs} from the pipeline parameters.")
         }
@@ -74,8 +75,9 @@ workflow RESOLVE_TRAINING_PARAMS {
             }
             .combine(ch_preprocessed_keyed, by: 0)
             .combine(ch_sex_map_keyed, by: 0)
-            .map { _key, meta, grid_params, level, val_split, preprocessed, sex_map ->
-                tuple(meta, preprocessed, sex_map, grid_params, level, val_split, [])
+            .combine(ch_pc_map_keyed, by: 0)
+            .map { _key, meta, grid_params, level, val_split, preprocessed, sex_map, pc_map ->
+                tuple(meta, preprocessed, sex_map, grid_params, level, val_split, [], pc_map)
             }
 
         SIEVE_TRAIN_SINGLE_GRID(ch_grid_train_input)

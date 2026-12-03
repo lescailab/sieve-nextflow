@@ -7,7 +7,7 @@ process SIEVE_TRAIN_SINGLE {
     container "${(workflow.containerEngine in ['singularity', 'apptainer']) && !task.ext.singularity_pull_docker_container ? 'oras://ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f' : 'ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f'}"
 
     input:
-    tuple val(meta), path(preprocessed), path(sex_map), val(train_params), val(level), val(val_split), path(split_file)
+    tuple val(meta), path(preprocessed), path(sex_map), val(train_params), val(level), val(val_split), path(split_file), path(pc_map)
 
     output:
     tuple val(meta), path('results.yaml'), path('config.yaml'), path('best_model.pt'), emit: train_artifacts
@@ -34,6 +34,8 @@ process SIEVE_TRAIN_SINGLE {
         .join(' ')
     // A recorded partition (fold_info.yaml) replaces the random validation split.
     def splitArgs = split_file ? "--split-file ${split_file}" : "--val-split ${val_split}"
+    // PC covariates (PC-adjusted design); --num-pcs comes from train_params.
+    def pcArgs = pc_map ? "--pc-map ${pc_map}" : ''
 
     """
     mkdir -p train_output
@@ -44,6 +46,7 @@ process SIEVE_TRAIN_SINGLE {
         --output-dir train_output \
         --level ${level} \
         ${splitArgs} \
+        ${pcArgs} \
         ${trainParamArgs} \
         ${args}
 
@@ -85,8 +88,10 @@ END_VERSIONS
     def runIdStub = runIdRawStub.toString().replaceAll(/[^A-Za-z0-9_.-]/, '_')
     def trainParamMapStub = train_params instanceof Map ? train_params : [:]
     def splitArgsStub = split_file ? "--split-file ${split_file}" : "--val-split ${val_split}"
+    def pcArgsStub = pc_map ? "--pc-map ${pc_map} --num-pcs ${trainParamMapStub.num_pcs}" : ''
     """
     # sieve-train split options: ${splitArgsStub}
+    # sieve-train PC options: ${pcArgsStub}
     mkdir -p train_output
 
     run_idx=\$(echo "${runIdStub}" | tr -cd '0-9' | head -c 3)

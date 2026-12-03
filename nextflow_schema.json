@@ -157,6 +157,20 @@
                     "description": "Number of bootstrap iterations for null calibration.",
                     "hidden": true
                 },
+                "null_data": {
+                    "type": ["string", "null"],
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.pt$",
+                    "description": "Null tensor written by sieve-create-null-baseline, used instead of creating one. It must hold the samples of the real tensor in the same order; in a PC-adjusted run it must be stratified on --pc_map with --num_pcs PCs, otherwise unrestricted. The run stops before null training if any condition fails."
+                },
+                "null_n_strata": {
+                    "type": "integer",
+                    "default": 10,
+                    "minimum": 2,
+                    "description": "Number of PC-propensity strata for the null permutation in a PC-adjusted run.",
+                    "hidden": true
+                },
                 "null_use_best_fold_split": {
                     "type": "boolean",
                     "default": true,
@@ -272,18 +286,67 @@
                     "description": "Optional classifier-head architecture (forwarded to sieve-train --classifier-type). When null, the SIEVE default is used.",
                     "hidden": true
                 },
+                "run_pca": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Compute ancestry PCs from --vcf with PLINK2 (autosomal biallelic SNVs; variant QC, sample QC, LD pruning, unrelated subset, projection of every sample). Makes the run PC-adjusted: PCs are covariates of every model and the null is permuted within PC-propensity strata. Requires --vcf; set to false with --pc_map for a run starting from --preprocessed_data."
+                },
                 "pc_map": {
                     "type": ["string", "null"],
                     "format": "file-path",
                     "exists": true,
-                    "description": "Optional TSV with sample_id, PC1, PC2, ... for population-structure adjustment. Shared between sieve-train and sieve-explain.",
-                    "hidden": true
+                    "description": "PC table already computed (TSV: sample_id, PC1, PC2, ...), used with --run_pca false. Makes the run PC-adjusted, as --run_pca does. A provided --null_data must have been stratified on this same file."
                 },
                 "num_pcs": {
                     "type": "integer",
-                    "default": 0,
+                    "default": 10,
                     "minimum": 0,
-                    "description": "Number of principal components from --pc_map to use as covariates.",
+                    "description": "Number of PCs used as covariates and for the null strata in a PC-adjusted run; not used in an unadjusted run (--run_pca false, no --pc_map)."
+                },
+                "pca_n_pcs": {
+                    "type": "integer",
+                    "default": 20,
+                    "minimum": 1,
+                    "description": "Number of PCs computed by PLINK2 (--pca); --num_pcs of them are used.",
+                    "hidden": true
+                },
+                "pca_maf": {
+                    "type": "number",
+                    "default": 0.05,
+                    "minimum": 0,
+                    "maximum": 0.5,
+                    "description": "Minor allele frequency threshold of the PCA variant QC (PLINK2 --maf).",
+                    "hidden": true
+                },
+                "pca_geno": {
+                    "type": "number",
+                    "default": 0.02,
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Maximum variant missingness of the PCA variant QC (PLINK2 --geno).",
+                    "hidden": true
+                },
+                "pca_mind": {
+                    "type": "number",
+                    "default": 0.05,
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Maximum sample missingness of the PCA sample QC (PLINK2 --mind); the run stops if more than 20% of samples are removed.",
+                    "hidden": true
+                },
+                "pca_r2": {
+                    "type": "number",
+                    "default": 0.2,
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "r-squared threshold of LD pruning (PLINK2 --indep-pairwise 50 5 r2).",
+                    "hidden": true
+                },
+                "pca_lrld_file": {
+                    "type": ["string", "null"],
+                    "format": "file-path",
+                    "exists": true,
+                    "description": "Long-range LD regions excluded before PCA (bed1: chromosome, start, end, name). The built-in list is in GRCh37 coordinates; other builds require this file.",
                     "hidden": true
                 },
                 "explain_n_steps": {

@@ -15,6 +15,7 @@ include { SIEVE_CORRECT_CHRX_BIAS as SIEVE_CORRECT_CHRX_BIAS_ABL       } from '.
 include { SIEVE_PLOT_ABLATION_COMPARISON                               } from '../../../modules/local/sieve/plot_ablation_comparison/main'
 include { SIEVE_GENERATE_GENE_LIST                                     } from '../../../modules/local/sieve/generate_gene_list/main'
 
+include { effectiveNumPcs } from '../../../lib/sieve_helpers'
 workflow ABLATION {
 
     take:
@@ -23,6 +24,7 @@ workflow ABLATION {
     ch_sex_map_keyed           // channel: [ val(cohort_id), path(sex_map) ]
     ch_best_params_map_keyed   // channel: [ val(cohort_id), val(resolved training params) ]
     ch_null_preprocessed_keyed // channel: [ val(cohort_id), path(preprocessed_null) ]
+    ch_pc_map_keyed            // channel: [ val(cohort_id), path(pc_map) or [] ]
 
     main:
 
@@ -30,6 +32,7 @@ workflow ABLATION {
     ch_plot_sources = channel.empty()
 
     def cohortMeta = [id: params.cohort_id ?: 'cohort']
+    def numPcs = effectiveNumPcs(params)
 
     ch_ablation_specs = channel
         .fromList(['L0', 'L1', 'L2', 'L3'])
@@ -50,10 +53,11 @@ workflow ABLATION {
         .combine(ch_preprocessed_keyed, by: 0)
         .combine(ch_sex_map_keyed, by: 0)
         .combine(ch_best_params_map_keyed, by: 0)
-        .map { _key, meta, level, val_split, preprocessed, sex_map, best_params_map ->
+        .combine(ch_pc_map_keyed, by: 0)
+        .map { _key, meta, level, val_split, preprocessed, sex_map, best_params_map, pc_map ->
             def ablationParams = new LinkedHashMap(best_params_map)
             ablationParams.put('annotation_level', level)
-            tuple(meta, preprocessed, sex_map, ablationParams, level, val_split, [])
+            tuple(meta, preprocessed, sex_map, ablationParams, level, val_split, [], pc_map)
         }
 
     SIEVE_TRAIN_SINGLE_ABLATION(ch_ablation_train_input)
@@ -76,14 +80,16 @@ workflow ABLATION {
         .map { meta, _results, config, checkpoint ->
             tuple(meta, checkpoint, config)
         }
-        .combine(ch_preprocessed_keyed.map { _cohort_id, preprocessed -> preprocessed })
-        .map { meta, checkpoint, config, preprocessed ->
+        .combine(ch_preprocessed_keyed.join(ch_pc_map_keyed, by: 0).map { _cohort_id, preprocessed, pc_map -> tuple(preprocessed, pc_map) })
+        .map { meta, checkpoint, config, preprocessed, pc_map ->
             tuple(
                 [id: meta.id, run_id: "explain_ablation_${meta.level}", stage: 'ablation', level: meta.level],
                 checkpoint,
                 config,
                 preprocessed,
-                false
+                false,
+                pc_map,
+                numPcs
             )
         }
 
@@ -98,7 +104,8 @@ workflow ABLATION {
         .combine(ch_null_preprocessed_keyed, by: 0)
         .combine(ch_sex_map_keyed, by: 0)
         .combine(ch_best_params_map_keyed, by: 0)
-        .map { _key, meta, level, val_split, preprocessed_null, sex_map, best_params_map ->
+        .combine(ch_pc_map_keyed, by: 0)
+        .map { _key, meta, level, val_split, preprocessed_null, sex_map, best_params_map, pc_map ->
             def nullParams = new LinkedHashMap(best_params_map)
             nullParams.put('annotation_level', level)
             tuple(
@@ -108,7 +115,8 @@ workflow ABLATION {
                 nullParams,
                 level,
                 val_split,
-                []
+                [],
+                pc_map
             )
         }
 
@@ -119,14 +127,16 @@ workflow ABLATION {
         .map { meta, _results, config, checkpoint ->
             tuple(meta, checkpoint, config)
         }
-        .combine(ch_null_preprocessed_keyed.map { _cohort_id, preprocessed_null -> preprocessed_null })
-        .map { meta, checkpoint, config, preprocessed_null ->
+        .combine(ch_null_preprocessed_keyed.join(ch_pc_map_keyed, by: 0).map { _cohort_id, preprocessed_null, pc_map -> tuple(preprocessed_null, pc_map) })
+        .map { meta, checkpoint, config, preprocessed_null, pc_map ->
             tuple(
                 [id: meta.id, run_id: "explain_null_ablation_${meta.level}", stage: 'ablation_null', level: meta.level],
                 checkpoint,
                 config,
                 preprocessed_null,
-                true
+                true,
+                pc_map,
+                numPcs
             )
         }
 

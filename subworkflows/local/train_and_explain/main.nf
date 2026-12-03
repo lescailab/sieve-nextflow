@@ -7,13 +7,14 @@ include { SIEVE_TRAIN_SINGLE as SIEVE_TRAIN_SINGLE_MAIN                         
 include { SIEVE_SELECT_BEST_CHECKPOINT                                              } from '../../../modules/local/sieve/select_best_checkpoint/main'
 include { SIEVE_EXPLAIN as SIEVE_EXPLAIN_REAL                                       } from '../../../modules/local/sieve/explain/main'
 include { SIEVE_CREATE_NULL_BASELINE                                                } from '../../../modules/local/sieve/create_null_baseline/main'
+include { SIEVE_CHECK_NULL_DESIGN                                                   } from '../../../modules/local/sieve/check_null_design/main'
 include { SIEVE_TRAIN_SINGLE as SIEVE_TRAIN_SINGLE_NULL                             } from '../../../modules/local/sieve/train_single/main'
 include { SIEVE_EXPLAIN as SIEVE_EXPLAIN_NULL                                       } from '../../../modules/local/sieve/explain/main'
 include { SIEVE_COMPARE_ATTRIBUTIONS as SIEVE_COMPARE_ATTRIBUTIONS_RAW              } from '../../../modules/local/sieve/compare_attributions/main'
 include { SIEVE_BOOTSTRAP_NULL_CALIBRATION                                          } from '../../../modules/local/sieve/bootstrap_null_calibration/main'
 include { SIEVE_CORRECT_CHRX_BIAS                                                   } from '../../../modules/local/sieve/correct_chrx_bias/main'
 include { SIEVE_GENERATE_GENE_LIST                                                  } from '../../../modules/local/sieve/generate_gene_list/main'
-include { resolveExecuteSteps } from '../../../lib/sieve_helpers'
+include { effectiveNumPcs; resolveExecuteSteps } from '../../../lib/sieve_helpers'
 
 workflow TRAIN_AND_EXPLAIN {
 
@@ -22,6 +23,7 @@ workflow TRAIN_AND_EXPLAIN {
     ch_preprocessed_keyed      // channel: [ val(cohort_id), path(preprocessed) ]
     ch_sex_map_keyed           // channel: [ val(cohort_id), path(sex_map) ]
     ch_best_params_map_keyed   // channel: [ val(cohort_id), val(resolved training params) ]
+    ch_pc_map_keyed            // channel: [ val(cohort_id), path(pc_map) or [] ]
 
     main:
 
@@ -43,6 +45,8 @@ workflow TRAIN_AND_EXPLAIN {
 
     def needExplain = targetExplain || targetEpistasis || targetValidation || targetNull
     def needBestCheckpoint = targetCv || needExplain
+
+    def numPcs = effectiveNumPcs(params)
 
     def runSingleTrainingForMain = (params.cv_folds as Integer ?: 5) <= 1
 
@@ -85,10 +89,11 @@ workflow TRAIN_AND_EXPLAIN {
                 .join(ch_preprocessed_keyed, by: 0)
                 .join(ch_sex_map_keyed, by: 0)
                 .join(ch_best_params_map_keyed, by: 0)
-                .map { _key, meta, level, val_split, preprocessed, sex_map, best_params_map ->
+                .join(ch_pc_map_keyed, by: 0)
+                .map { _key, meta, level, val_split, preprocessed, sex_map, best_params_map, pc_map ->
                     def mergedParams = new LinkedHashMap(best_params_map)
                     mergedParams.put('annotation_level', level)
-                    tuple(meta, preprocessed, sex_map, mergedParams, level, val_split, [])
+                    tuple(meta, preprocessed, sex_map, mergedParams, level, val_split, [], pc_map)
                 }
 
             SIEVE_TRAIN_SINGLE_MAIN(ch_single_main_input)
@@ -116,8 +121,9 @@ workflow TRAIN_AND_EXPLAIN {
                 .join(ch_preprocessed_keyed, by: 0)
                 .join(ch_sex_map_keyed, by: 0)
                 .join(ch_best_params_map_keyed, by: 0)
-                .map { _key, meta, level, cv_folds, preprocessed, sex_map, best_params_map ->
-                    tuple(meta, preprocessed, sex_map, best_params_map, level, cv_folds)
+                .join(ch_pc_map_keyed, by: 0)
+                .map { _key, meta, level, cv_folds, preprocessed, sex_map, best_params_map, pc_map ->
+                    tuple(meta, preprocessed, sex_map, best_params_map, level, cv_folds, pc_map)
                 }
 
             SIEVE_TRAIN_CV(ch_cv_input)
@@ -156,8 +162,9 @@ workflow TRAIN_AND_EXPLAIN {
     if (needExplain) {
         ch_explain_real_input = ch_best_checkpoint_keyed
             .join(ch_preprocessed_keyed, by: 0)
-            .map { key, checkpoint, config, preprocessed ->
-                tuple([id: key, run_id: 'explain_real', stage: 'explain', level: params.default_train_level], checkpoint, config, preprocessed, false)
+            .join(ch_pc_map_keyed, by: 0)
+            .map { key, checkpoint, config, preprocessed, pc_map ->
+                tuple([id: key, run_id: 'explain_real', stage: 'explain', level: params.default_train_level], checkpoint, config, preprocessed, false, pc_map, numPcs)
             }
 
         SIEVE_EXPLAIN_REAL(ch_explain_real_input)
@@ -191,14 +198,35 @@ workflow TRAIN_AND_EXPLAIN {
     ch_null_attributions_npz = channel.value([])
     ch_null_variant_rankings = channel.value([])
 
-    if (targetNull || targetAblation) {
-        ch_null_baseline_input = ch_preprocessed_keyed.map { cohort_id, preprocessed ->
-            tuple([id: cohort_id, run_id: 'null_baseline_dataset', stage: 'null_baseline'], preprocessed, params.null_seed)
+    ch_created_null = channel.empty()
+
+    if ((targetNull || targetAblation) && params.null_data) {
+        // Provided null: used only after it passes the design check.
+        log.info('Using the null tensor given with --null_data; null_seed and null_n_strata do not apply.')
+        def providedNull = file(params.null_data, checkIfExists: true)
+        ch_null_check_input = ch_preprocessed_keyed
+            .join(ch_pc_map_keyed, by: 0)
+            .map { cohort_id, preprocessed, pc_map ->
+                tuple([id: cohort_id, run_id: 'null_design_check', stage: 'null_baseline'], preprocessed, providedNull, pc_map, numPcs)
+            }
+
+        SIEVE_CHECK_NULL_DESIGN(ch_null_check_input)
+        ch_versions = ch_versions.mix(SIEVE_CHECK_NULL_DESIGN.out.versions)
+
+        ch_null_preprocessed_keyed = SIEVE_CHECK_NULL_DESIGN.out.report.map { meta, _report ->
+            tuple(meta.id, providedNull)
         }
+    } else if (targetNull || targetAblation) {
+        ch_null_baseline_input = ch_preprocessed_keyed
+            .join(ch_pc_map_keyed, by: 0)
+            .map { cohort_id, preprocessed, pc_map ->
+                tuple([id: cohort_id, run_id: 'null_baseline_dataset', stage: 'null_baseline'], preprocessed, params.null_seed, pc_map, numPcs, params.null_n_strata as Integer)
+            }
 
         SIEVE_CREATE_NULL_BASELINE(ch_null_baseline_input)
         ch_versions = ch_versions.mix(SIEVE_CREATE_NULL_BASELINE.out.versions)
 
+        ch_created_null = SIEVE_CREATE_NULL_BASELINE.out.null_preprocessed.map { _meta, preprocessed_null -> preprocessed_null }
         ch_null_preprocessed_keyed = SIEVE_CREATE_NULL_BASELINE.out.null_preprocessed.map { meta, preprocessed_null ->
             tuple(meta.id, preprocessed_null)
         }
@@ -228,10 +256,11 @@ workflow TRAIN_AND_EXPLAIN {
             .join(ch_sex_map_keyed, by: 0)
             .join(ch_best_params_map_keyed, by: 0)
             .join(ch_null_split_keyed, by: 0)
-            .map { _key, meta, level, val_split, preprocessed_null, sex_map, best_params_map, split_file ->
+            .join(ch_pc_map_keyed, by: 0)
+            .map { _key, meta, level, val_split, preprocessed_null, sex_map, best_params_map, split_file, pc_map ->
                 def nullParams = new LinkedHashMap(best_params_map)
                 nullParams.put('annotation_level', level)
-                tuple(meta, preprocessed_null, sex_map, nullParams, level, val_split, split_file)
+                tuple(meta, preprocessed_null, sex_map, nullParams, level, val_split, split_file, pc_map)
             }
 
         SIEVE_TRAIN_SINGLE_NULL(ch_null_train_input)
@@ -243,8 +272,9 @@ workflow TRAIN_AND_EXPLAIN {
 
         ch_null_explain_input = ch_null_model_keyed
             .join(ch_null_preprocessed_keyed, by: 0)
-            .map { key, checkpoint, config, preprocessed_null ->
-                tuple([id: key, run_id: 'explain_null', stage: 'null_baseline', level: params.default_train_level], checkpoint, config, preprocessed_null, true)
+            .join(ch_pc_map_keyed, by: 0)
+            .map { key, checkpoint, config, preprocessed_null, pc_map ->
+                tuple([id: key, run_id: 'explain_null', stage: 'null_baseline', level: params.default_train_level], checkpoint, config, preprocessed_null, true, pc_map, numPcs)
             }
 
         SIEVE_EXPLAIN_NULL(ch_null_explain_input)
@@ -298,11 +328,7 @@ workflow TRAIN_AND_EXPLAIN {
                     null_history
                 }
             )
-            .mix(
-                SIEVE_CREATE_NULL_BASELINE.out.null_preprocessed.map { _meta, null_preprocessed ->
-                    null_preprocessed
-                }
-            )
+            .mix(ch_created_null)
 
         ch_published_null_attributions = SIEVE_EXPLAIN_NULL.out.explain_dir.map { _meta, null_explain_dir ->
             null_explain_dir

@@ -33,6 +33,8 @@ Important defaults from `nextflow.config`:
 
 Types, defaults and base descriptions in these tables come from `nextflow_schema.json`.
 
+The `--train_*` defaults are built-in values. A `--best_params` file or the selected grid run can set them, and a value given at launch overrides both.
+
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--train_aggregation_method` | string | `mean` | Aggregation method passed to SIEVE training. |
@@ -70,12 +72,18 @@ See the framework [command reference for `sieve-explain`](https://lescailab.gith
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `--pc_map` | string or null | Not set | Optional TSV with `sample_id`, `PC1`, `PC2`, ... for population-structure adjustment. Shared between `sieve-train` and `sieve-explain`. |
-| `--num_pcs` | integer | `0` | Number of principal components from `--pc_map` to use as covariates. |
+| `--run_pca` | boolean | `true` | Compute PCs from `--vcf` with PLINK2; makes the run PC-adjusted. |
+| `--pc_map` | string or null | Not set | PC table already computed (`sample_id`, `PC1`, `PC2`, ...), used with `--run_pca false`; makes the run PC-adjusted. |
+| `--num_pcs` | integer | `10` | PCs used as covariates and for the null strata in a PC-adjusted run. |
+| `--pca_n_pcs` | integer | `20` | PCs computed by PLINK2. |
+| `--pca_maf`, `--pca_geno`, `--pca_mind`, `--pca_r2` | number | `0.05`, `0.02`, `0.05`, `0.2` | PCA variant QC, sample QC and LD-pruning thresholds. |
+| `--pca_lrld_file` | string or null | Not set | Long-range LD regions for builds other than GRCh37. |
+| `--null_data` | string or null | Not set | Null tensor to use instead of creating one; checked against the real tensor and the design. |
+| `--null_n_strata` | integer | `10` | PC-propensity strata of the null permutation. |
 | `--chrx_include_sex_chroms` | boolean | `false` | Include sex chromosomes in the corrected output of `sieve-correct-chrx-bias` (`--include-sex-chroms`). |
 | `--compare_exclude_sex_chroms` | boolean | `false` | Drop sex-chromosome variants in `sieve-compare-attributions` (`--exclude-sex-chroms`). |
 
-`--pc_map` and `--num_pcs` supply population-structure covariates to training and explanation. The framework [command reference](https://lescailab.github.io/sieve-project/command-reference/) describes how those covariates enter the model.
+The PC table reaches every training, explanation and null-creation step. The framework [command reference](https://lescailab.github.io/sieve-project/command-reference/) describes how the covariates enter the model.
 
 Generic nf-core-derived options such as `--email`, `--help`, `--version`, `--monochrome_logs` and the `--config_profile_*` family behave as in other nf-core-derived pipelines and are listed in `nextflow_schema.json`.
 

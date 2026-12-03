@@ -5,8 +5,10 @@
 include { SIEVE_INFER_SEX                                   } from '../../../modules/local/sieve/infer_sex/main'
 include { SIEVE_EMIT_SEX_MAP                                } from '../../../modules/local/sieve/emit_sex_map/main'
 include { SIEVE_PREPROCESS                                  } from '../../../modules/local/sieve/preprocess/main'
+include { PLINK2_EXOME_PCA                                  } from '../../../modules/local/plink2/exome_pca/main'
+include { SIEVE_PC_TABLE                                    } from '../../../modules/local/sieve/pc_table/main'
 include { SIEVE_DOWNLOAD_REFERENCES                         } from '../../../modules/local/sieve/download_references/main'
-include { resolveExecuteSteps } from '../../../lib/sieve_helpers'
+include { resolveExecuteSteps; usesPcs } from '../../../lib/sieve_helpers'
 
 workflow PREPROCESS {
 
@@ -128,6 +130,33 @@ workflow PREPROCESS {
         tuple(meta.id, preprocessed)
     }
 
+    //
+    // PC table: computed from the VCF with PLINK2 (run_pca), given (pc_map), or
+    // absent in the unadjusted design ([] keeps the channel shape for joins).
+    //
+    ch_pc_map = channel.empty()
+    ch_pc_map_keyed = channel.value(tuple(cohortMeta.id, []))
+
+    if (usesPcs(params) && needPreprocessed) {
+        if (params.run_pca) {
+            def lrldRegions = file(params.pca_lrld_file ?: "${projectDir}/assets/pca/long_range_ld_grch37.txt", checkIfExists: true)
+
+            PLINK2_EXOME_PCA(
+                channel.fromPath(params.vcf, checkIfExists: true).map { vcf -> tuple(cohortMeta, vcf) },
+                lrldRegions,
+                params.pca_n_pcs as Integer
+            )
+            ch_versions = ch_versions.mix(PLINK2_EXOME_PCA.out.versions)
+
+            SIEVE_PC_TABLE(PLINK2_EXOME_PCA.out.sscore, params.num_pcs as Integer)
+            ch_versions = ch_versions.mix(SIEVE_PC_TABLE.out.versions)
+            ch_pc_map = SIEVE_PC_TABLE.out.pc_map
+        } else {
+            ch_pc_map = channel.value(tuple(cohortMeta, file(params.pc_map, checkIfExists: true)))
+        }
+        ch_pc_map_keyed = ch_pc_map.map { meta, pc_map -> tuple(meta.id, pc_map) }
+    }
+
     ch_sex_map_keyed = ch_effective_sex_map.map { meta, sex_map ->
         tuple(meta.id, sex_map)
     }
@@ -165,6 +194,8 @@ workflow PREPROCESS {
     preprocessed           = ch_preprocessed                // channel: [ val(meta), path(preprocessed) ]
     preprocessed_keyed     = ch_preprocessed_keyed          // channel: [ val(cohort_id), path(preprocessed) ]
     sex_map_keyed          = ch_sex_map_keyed               // channel: [ val(cohort_id), path(sex_map) ]
+    pc_map                 = ch_pc_map                      // channel: [ val(meta), path(pc_map) ] (PC-adjusted design only)
+    pc_map_keyed           = ch_pc_map_keyed                // channel: [ val(cohort_id), path(pc_map) or [] ]
     ref_clinvar            = ch_ref_clinvar                  // channel: path(clinvar)
     ref_gwas               = ch_ref_gwas                     // channel: path(gwas)
     ref_go_mapping         = ch_ref_go_mapping               // channel: path(go_mapping)

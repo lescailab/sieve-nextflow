@@ -58,7 +58,8 @@ workflow SIEVE {
         RESOLVE_TRAINING_PARAMS(
             ch_selection_meta,
             PREPROCESS.out.preprocessed_keyed,
-            PREPROCESS.out.sex_map_keyed
+            PREPROCESS.out.sex_map_keyed,
+            PREPROCESS.out.pc_map_keyed
         )
         ch_versions = ch_versions.mix(RESOLVE_TRAINING_PARAMS.out.versions)
         ch_plot_sources = ch_plot_sources.mix(RESOLVE_TRAINING_PARAMS.out.plot_sources)
@@ -90,7 +91,8 @@ workflow SIEVE {
             ch_selection_meta,
             PREPROCESS.out.preprocessed_keyed,
             PREPROCESS.out.sex_map_keyed,
-            ch_best_params_map_keyed
+            ch_best_params_map_keyed,
+            PREPROCESS.out.pc_map_keyed
         )
         ch_versions = ch_versions.mix(TRAIN_AND_EXPLAIN.out.versions)
         ch_plot_sources = ch_plot_sources.mix(TRAIN_AND_EXPLAIN.out.plot_sources)
@@ -163,7 +165,8 @@ workflow SIEVE {
             PREPROCESS.out.preprocessed_keyed,
             PREPROCESS.out.sex_map_keyed,
             ch_best_params_map_keyed,
-            ch_null_preprocessed_keyed
+            ch_null_preprocessed_keyed,
+            PREPROCESS.out.pc_map_keyed
         )
         ch_versions = ch_versions.mix(ABLATION.out.versions)
         ch_plot_sources = ch_plot_sources.mix(ABLATION.out.plot_sources)

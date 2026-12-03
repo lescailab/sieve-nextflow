@@ -7,7 +7,7 @@ process SIEVE_EXPLAIN {
     container "${(workflow.containerEngine in ['singularity', 'apptainer']) && !task.ext.singularity_pull_docker_container ? 'oras://ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f' : 'ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f'}"
 
     input:
-    tuple val(meta), path(checkpoint), path(config), path(preprocessed), val(is_null_baseline)
+    tuple val(meta), path(checkpoint), path(config), path(preprocessed), val(is_null_baseline), path(pc_map), val(num_pcs)
 
     output:
     tuple val(meta), path('sieve_variant_rankings.csv'), path('sieve_gene_rankings.csv'), path('sieve_interactions.csv'), emit: rankings
@@ -19,6 +19,8 @@ process SIEVE_EXPLAIN {
     script:
     def args = task.ext.args ?: ''
     def nullFlag = is_null_baseline ? '--is-null-baseline' : ''
+    // The model was trained with these PC covariates; explanation feeds the same values.
+    def pcArgs = pc_map ? "--pc-map ${pc_map} --num-pcs ${num_pcs}" : ''
     """
     mkdir -p explain_output _exp_dir
 
@@ -30,6 +32,7 @@ process SIEVE_EXPLAIN {
         --preprocessed-data ${preprocessed} \\
         --output-dir explain_output \\
         ${nullFlag} \\
+        ${pcArgs} \\
         ${args}
 
     variant_candidate=\$(find explain_output -maxdepth 3 -type f \\( -name 'sieve_variant_rankings.csv' -o -name '*variant*rank*.csv' \\) | head -n 1 || true)
@@ -73,7 +76,9 @@ END_VERSIONS
     """
 
     stub:
+    def pcArgsStub = pc_map ? "--pc-map ${pc_map} --num-pcs ${num_pcs}" : ''
     """
+    # sieve-explain PC options: ${pcArgsStub}
     mkdir -p explain_output
 
     cat <<'EOF_VARIANT' > sieve_variant_rankings.csv

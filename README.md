@@ -83,6 +83,10 @@ nextflow run lescailab/sieve-nextflow -r dev -profile docker,gpu \
   --cv_folds 1
 ```
 
+## Population structure
+
+By default the pipeline computes ancestry principal components from the VCF with PLINK2 (`--run_pca true`) and uses them as covariates of every model; the null dataset is then permuted within strata of PC-based case propensity. `--pc_map` supplies a PC table already computed, and `--run_pca false` without `--pc_map` runs without PCs. A run can also start from tensors alone (`--preprocessed_data`, `--null_data`, `--pc_map`, `--sex_map`); the pipeline checks that a provided null matches the real tensor and the PC design. See [usage](docs/usage.md#population-structure-and-the-null).
+
 ## Top-k gene / variant selection
 
 After null-baseline comparison, delta-rank derived from bootstrap-resampled null attributions (`sieve-bootstrap-null-calibration`) is the primary engine for top-k gene and top-k variant selection. The main-branch run publishes `gene_list_by_delta_rank.tsv`, `gene_list_by_z_attribution.tsv` (secondary diagnostic), and `variant_significance_rankings.csv` under `<cohort>/discovery/`. Tune the engine via `--bootstrap_top_k`, `--bootstrap_gene_delta_rank_aggregation`, `--bootstrap_exclude_sex_chroms`, and `--bootstrap_min_variants_per_gene`.

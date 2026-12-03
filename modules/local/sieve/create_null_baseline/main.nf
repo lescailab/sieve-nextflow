@@ -6,7 +6,7 @@ process SIEVE_CREATE_NULL_BASELINE {
     container "${(workflow.containerEngine in ['singularity', 'apptainer']) && !task.ext.singularity_pull_docker_container ? 'oras://ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f' : 'ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f'}"
 
     input:
-    tuple val(meta), path(preprocessed), val(seed)
+    tuple val(meta), path(preprocessed), val(seed), path(pc_map), val(num_pcs), val(n_strata)
 
     output:
     tuple val(meta), path('preprocessed_NULL.pt'), emit: null_preprocessed
@@ -16,11 +16,14 @@ process SIEVE_CREATE_NULL_BASELINE {
 
     script:
     def args = task.ext.args ?: ''
+    // PC-adjusted design: permute labels within strata of PC-based case propensity.
+    def stratifyArgs = pc_map ? "--stratify-pc-map ${pc_map} --stratify-num-pcs ${num_pcs} --n-strata ${n_strata}" : ''
     """
     sieve-create-null-baseline \
         --input ${preprocessed} \
         --output preprocessed_NULL.pt \
         --seed ${seed} \
+        ${stratifyArgs} \
         ${args}
 
     [[ -f preprocessed_NULL.pt ]] || { echo "ERROR: create_null_baseline did not produce preprocessed_NULL.pt" >&2; exit 1; }
@@ -34,7 +37,9 @@ END_VERSIONS
     """
 
     stub:
+    def stratifyArgsStub = pc_map ? "--stratify-pc-map ${pc_map} --stratify-num-pcs ${num_pcs} --n-strata ${n_strata}" : ''
     """
+    # sieve-create-null-baseline stratification options: ${stratifyArgsStub}
     touch preprocessed_NULL.pt
 
     cat <<-END_VERSIONS > versions.yml

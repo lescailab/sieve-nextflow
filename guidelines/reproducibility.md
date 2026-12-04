@@ -8,7 +8,7 @@ Reproducibility comes from pinning the pipeline revision, recording parameters, 
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r 1.0.0 \
+  -r 1.0.1 \
   -profile docker,gpu \
   -params-file params.yml
 ```
@@ -95,7 +95,7 @@ Nextflow `-resume` can reuse previous task outputs:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r 1.0.0 \
+  -r 1.0.1 \
   -profile docker,gpu \
   -params-file params.yml \
   -resume

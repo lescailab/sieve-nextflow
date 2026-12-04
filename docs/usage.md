@@ -4,7 +4,7 @@ This page lists the verified command-line interface exposed by `main.nf`, `nextf
 
 ## Execution entry point
 
-Run a release with `nextflow run lescailab/sieve-nextflow -r 1.0.0`; `-r dev` runs the development branch, which changes between commits. From a local checkout, `nextflow run .` runs the revision currently checked out in that directory.
+Run a release with `nextflow run lescailab/sieve-nextflow -r 1.0.1`; `-r dev` runs the development branch, which changes between commits. From a local checkout, `nextflow run .` runs the revision currently checked out in that directory.
 
 Verified smoke test:
 
@@ -34,7 +34,7 @@ Example raw-input command:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r 1.0.0 \
+  -r 1.0.1 \
   -profile docker,gpu \
   --vcf /path/to/data.vcf.gz \
   --phenotypes /path/to/phenotypes.tsv \
@@ -81,7 +81,7 @@ Example using downstream artefacts:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r 1.0.0 \
+  -r 1.0.1 \
   -profile docker,gpu \
   --preprocessed_data /path/to/preprocessed.pt \
   --run_pca false \
@@ -209,7 +209,7 @@ outdir: gs://<BUCKET>/results/cohort_a
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r <RELEASE> \
+  -r 1.0.1 \
   -profile google_batch_a100_no_fusion,docker,gpu \
   -c gcp.config \
   -params-file cohort_a.yaml \
@@ -286,7 +286,7 @@ Combine profiles with commas:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r 1.0.0 \
+  -r 1.0.1 \
   -profile docker,gpu \
   --vcf /path/to/data.vcf.gz \
   --phenotypes /path/to/phenotypes.tsv \
@@ -390,7 +390,7 @@ Use a YAML or JSON parameter file for repeatable runs:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r 1.0.0 \
+  -r 1.0.1 \
   -profile docker,gpu \
   -params-file params.yml
 ```

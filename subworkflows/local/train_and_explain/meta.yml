@@ -73,6 +73,10 @@ output:
   - best_checkpoint_keyed:
       type: channel
       description: Keyed channel of checkpoint/config tuples.
+  - best_fold_info_keyed:
+      type: channel
+      description: Keyed channel of the selected fold's partition, [ val(cohort_id),
+        path(best_fold_info.yaml) ]; empty when no cross-validation runs.
   - published_co2:
       type: channel
       description: Channel of CodeCarbon emissions files.

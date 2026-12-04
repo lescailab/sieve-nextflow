@@ -4,7 +4,7 @@ This page lists the verified command-line interface exposed by `main.nf`, `nextf
 
 ## Execution entry point
 
-Run a release with `nextflow run lescailab/sieve-nextflow -r 1.0.0`; `-r dev` runs the development branch, which changes between commits. From a local checkout, `nextflow run .` runs the revision currently checked out in that directory.
+Run a release with `nextflow run lescailab/sieve-nextflow -r 1.0.1`; `-r dev` runs the development branch, which changes between commits. From a local checkout, `nextflow run .` runs the revision currently checked out in that directory.
 
 Verified smoke test:
 
@@ -34,7 +34,7 @@ Example raw-input command:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r 1.0.0 \
+  -r 1.0.1 \
   -profile docker,gpu \
   --vcf /path/to/data.vcf.gz \
   --phenotypes /path/to/phenotypes.tsv \
@@ -81,7 +81,7 @@ Example using downstream artefacts:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r 1.0.0 \
+  -r 1.0.1 \
   -profile docker,gpu \
   --preprocessed_data /path/to/preprocessed.pt \
   --run_pca false \
@@ -172,6 +172,55 @@ nextflow run lescailab/sieve-nextflow \
   --outdir <BUCKET>/results
 ```
 
+### Cohort run on Google Batch from tensors
+
+One run per cohort trains the main level with cross-validation, explains the selected model, trains and compares the null, and repeats training, explanation and null comparison at levels L0 to L3 on the selected fold's partition. The inputs are the converted tensor, the sex map and the PC table; no VCF or phenotype file is needed.
+
+Google Cloud settings go in a separate configuration file:
+
+```groovy
+// gcp.config
+google.project  = '<PROJECT_ID>'
+google.location = '<REGION>'
+```
+
+Parameters for one cohort:
+
+```yaml
+# cohort_a.yaml
+cohort_id: cohort_a
+genome_build: GRCh37
+execute_step: cv,explain,null,ablation
+default_train_level: L3
+cv_folds: 5
+preprocessed_data: gs://<BUCKET>/data/cohort_a/preprocessed.pt
+sex_map: gs://<BUCKET>/data/cohort_a/sample_sex.tsv
+pc_map: gs://<BUCKET>/data/cohort_a/pc_map.tsv
+run_pca: false
+num_pcs: 10
+null_n_strata: 10
+train_seed: 42
+null_seed: 101
+train_lr: 0.00001
+train_lambda_attr: 0.1
+train_latent_dim: 32
+outdir: gs://<BUCKET>/results/cohort_a
+```
+
+```bash
+nextflow run lescailab/sieve-nextflow \
+  -r 1.0.1 \
+  -profile google_batch_a100_no_fusion,docker,gpu \
+  -c gcp.config \
+  -params-file cohort_a.yaml \
+  -work-dir gs://<BUCKET>/work/cohort_a
+```
+
+- `train_seed` seeds every training; `null_seed` seeds the label permutation of the null. They are independent.
+- The null is created in the run, permuted within PC strata. A null made beforehand can be given with `null_data` instead; it is then checked against the tensor and the PC design, and `null_seed` and `null_n_strata` do not apply.
+- Fixed `train_lr`, `train_lambda_attr` and `train_latent_dim` skip the grid search. Without them the run performs the grid search first.
+- The selected fold's partition reaches the null and ablation models only when cross-validation runs in the same invocation. With `best_checkpoint`, with `cv_folds 1`, or with `execute_step` set to `ablation` alone, they use random splits set by `val_split`.
+
 ## Training hyperparameters
 
 The hyperparameters come from one of three sources:
@@ -182,7 +231,9 @@ The hyperparameters come from one of three sources:
 
 A `--train_*` value given at launch overrides the file, and the file overrides the built-in defaults listed in the parameter tables. Run-specific keys in the file (paths, `cv`, `level`, `experiment_name`, `output_dir`) are ignored. PC settings come only from the pipeline parameters: `pc_map` and `num_pcs` in the file are not used.
 
-With cross-validation, the null model trains on the train and validation partition of the selected fold (`--null_use_best_fold_split true`), so real and null models differ only in the labels. Without cross-validation the null uses a random split set by `--val_split`.
+With cross-validation, the null model trains on the same individuals and the same train and validation partition as the selected fold, with permuted labels (`--null_use_best_fold_split true`). The cross-validation folds are trained in one process seeded once with `--train_seed`, so a fold after the first starts from a different random state than the separately seeded null model. Without cross-validation the null uses a random split set by `--val_split`.
+
+The ablation models, real and null at every level, train on the same partition (`--ablation_use_best_fold_split true`). Each ablation model is a separate training seeded with `--train_seed`, so at every level the real and null models differ only in their labels. This needs cross-validation in the same run, with `--cv_folds` above 1 and no `--best_checkpoint`; otherwise, or with `--ablation_use_best_fold_split false`, each ablation model uses a stratified random split set by `--val_split`. Grid-search trainings use their own split.
 
 ## Step selection
 
@@ -235,7 +286,7 @@ Combine profiles with commas:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r 1.0.0 \
+  -r 1.0.1 \
   -profile docker,gpu \
   --vcf /path/to/data.vcf.gz \
   --phenotypes /path/to/phenotypes.tsv \
@@ -339,7 +390,7 @@ Use a YAML or JSON parameter file for repeatable runs:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r 1.0.0 \
+  -r 1.0.1 \
   -profile docker,gpu \
   -params-file params.yml
 ```

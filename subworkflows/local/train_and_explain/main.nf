@@ -401,6 +401,7 @@ workflow TRAIN_AND_EXPLAIN {
 
     emit:
     best_checkpoint_keyed              = ch_best_checkpoint_keyed              // channel: [ val(cohort_id), path(checkpoint), path(config) ]
+    best_fold_info_keyed               = ch_best_fold_info_keyed               // channel: [ val(cohort_id), path(best_fold_info.yaml) ] or empty
     real_rankings                      = ch_real_rankings                      // channel: [ val(meta), path(variant), path(gene), path(interactions) ]
     null_preprocessed_keyed            = ch_null_preprocessed_keyed            // channel: [ val(cohort_id), path(preprocessed_null) ]
     published_best_model               = ch_published_best_model               // channel: publish files

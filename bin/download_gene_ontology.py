@@ -44,6 +44,7 @@ GO_ANNOTATION_URLS = {
 }
 
 REQUEST_HEADERS = {
+    'User-Agent': 'sieve-nextflow/1.0 (+https://github.com/lescailab/sieve-nextflow)',
     'Accept': '*/*',
 }
 

@@ -40,6 +40,10 @@ input:
       type: channel
       description: "Channel of keyed null-baseline tensors. Structure: [ val(cohort_id),
         path(preprocessed_null) ]"
+  - ch_split_keyed:
+      type: channel
+      description: "Channel of keyed fold partitions for the ablation trainings, real
+        and null. Structure: [ val(cohort_id), path(best_fold_info.yaml) or [] ]"
 output:
   - ablation_training_per_level:
       type: channel

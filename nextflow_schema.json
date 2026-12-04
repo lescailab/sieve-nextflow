@@ -177,6 +177,12 @@
                     "description": "Train the null model on the train/validation partition of the selected cross-validation fold, so real and null models differ only in the labels. Without cross-validation the null uses a random split set by val_split.",
                     "hidden": true
                 },
+                "ablation_use_best_fold_split": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Train every ablation model, real and null, on the train and validation partition of the selected cross-validation fold, so that all levels and their nulls share the same individuals in training and validation. When false, or when the run has no cross-validation, ablation models use a stratified random split with val_split.",
+                    "hidden": true
+                },
                 "cohort_id": {
                     "type": "string",
                     "default": "cohort",

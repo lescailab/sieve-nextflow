@@ -88,6 +88,7 @@ workflow SIEVE {
     ch_null_variant_rankings = channel.value([])
     ch_best_checkpoint_keyed = channel.empty()
     ch_null_preprocessed_keyed = channel.empty()
+    ch_best_fold_info_keyed = channel.empty()
 
     if (needBestCheckpoint || needExplain || targetNull || targetAblation) {
         TRAIN_AND_EXPLAIN(
@@ -117,6 +118,7 @@ workflow SIEVE {
         ch_null_variant_rankings = TRAIN_AND_EXPLAIN.out.null_variant_rankings
         ch_best_checkpoint_keyed = TRAIN_AND_EXPLAIN.out.best_checkpoint_keyed
         ch_null_preprocessed_keyed = TRAIN_AND_EXPLAIN.out.null_preprocessed_keyed
+        ch_best_fold_info_keyed = TRAIN_AND_EXPLAIN.out.best_fold_info_keyed
     }
 
     //
@@ -165,13 +167,23 @@ workflow SIEVE {
     ch_published_ablation_comparison = channel.empty()
 
     if (targetAblation) {
+        // A fold partition exists only when cross-validation runs in this pipeline run: the condition of nullUsesFoldSplit
+        // in TRAIN_AND_EXPLAIN, plus needBestCheckpoint, because a run with ablation alone trains no CV models.
+        def runSingleTrainingForMain = (params.cv_folds as Integer ?: 5) <= 1
+        def ablationUsesFoldSplit = params.ablation_use_best_fold_split && needBestCheckpoint && !useProvidedBestCheckpoint && !runSingleTrainingForMain
+        if (params.ablation_use_best_fold_split && !ablationUsesFoldSplit) {
+            log.warn('ablation_use_best_fold_split is set, but this run has no cross-validation fold to take the partition from; the ablation models use a random split with val_split instead.')
+        }
+        def ch_ablation_split_keyed = ablationUsesFoldSplit ? ch_best_fold_info_keyed : channel.value(tuple(cohortMeta.id, []))
+
         ABLATION(
             ch_selection_meta,
             PREPROCESS.out.preprocessed_keyed,
             PREPROCESS.out.sex_map_keyed,
             ch_best_params_map_keyed,
             ch_null_preprocessed_keyed,
-            PREPROCESS.out.pc_map_keyed
+            PREPROCESS.out.pc_map_keyed,
+            ch_ablation_split_keyed
         )
         ch_versions = ch_versions.mix(ABLATION.out.versions)
         ch_plot_sources = ch_plot_sources.mix(ABLATION.out.plot_sources)

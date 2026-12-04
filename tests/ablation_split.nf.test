@@ -1,0 +1,146 @@
+nextflow_pipeline {
+
+    name "Ablation trainings on the selected fold's partition"
+    script "../main.nf"
+    tag "pipeline"
+    tag "ablation_split"
+
+    test("ablation and headline null train on the selected fold's partition - stub run") {
+
+        config "../conf/test.config"
+        options "-stub-run"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                execute_step = "cv,explain,null,ablation"
+            }
+        }
+
+        then {
+            // nf-test keeps the work directory next to the output directory; each task's name is in its .command.run.
+            def tasks = new File("$outputDir/../work").listFiles().collectMany { it.listFiles() as List }
+                .findAll { new File(it, '.command.run').exists() }
+                .collectEntries { dir ->
+                    def name = new File(dir, '.command.run').readLines().find { it.startsWith('### name:') }
+                    [(name), dir]
+                }
+            def taskDirs = { String process -> tasks.findAll { name, _dir -> name.contains(":${process} (") }.values() as List }
+            def ablation = taskDirs('SIEVE_TRAIN_SINGLE_ABLATION') + taskDirs('SIEVE_TRAIN_SINGLE_NULL_ABLATION')
+            def headlineNull = taskDirs('SIEVE_TRAIN_SINGLE_NULL')
+            def splitHash = { File dir -> new File(dir, 'best_fold_info.yaml').bytes.md5() }
+
+            assertAll(
+                { assert workflow.success },
+                { assert ablation.size() == 8 },
+                { assert headlineNull.size() == 1 },
+                { assert ablation.every { new File(it, '.command.sh').text.contains('--split-file best_fold_info.yaml') } },
+                { assert ablation.every { !new File(it, '.command.sh').text.contains('--val-split') } },
+                { assert headlineNull.every { new File(it, '.command.sh').text.contains('--split-file best_fold_info.yaml') } },
+                { assert (ablation + headlineNull).collect { splitHash(it) }.unique().size() == 1 }
+            )
+        }
+    }
+
+    test("ablation_use_best_fold_split false keeps the random split - stub run") {
+
+        config "../conf/test.config"
+        options "-stub-run"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                execute_step = "cv,explain,null,ablation"
+                ablation_use_best_fold_split = false
+            }
+        }
+
+        then {
+            def tasks = new File("$outputDir/../work").listFiles().collectMany { it.listFiles() as List }
+                .findAll { new File(it, '.command.run').exists() }
+                .collectEntries { dir ->
+                    def name = new File(dir, '.command.run').readLines().find { it.startsWith('### name:') }
+                    [(name), dir]
+                }
+            def taskDirs = { String process -> tasks.findAll { name, _dir -> name.contains(":${process} (") }.values() as List }
+            def ablation = taskDirs('SIEVE_TRAIN_SINGLE_ABLATION') + taskDirs('SIEVE_TRAIN_SINGLE_NULL_ABLATION')
+            def headlineNull = taskDirs('SIEVE_TRAIN_SINGLE_NULL')
+
+            assertAll(
+                { assert workflow.success },
+                { assert ablation.size() == 8 },
+                { assert ablation.every { new File(it, '.command.sh').text.contains('--val-split') } },
+                { assert ablation.every { !new File(it, '.command.sh').text.contains('--split-file') } },
+                { assert headlineNull.every { new File(it, '.command.sh').text.contains('--split-file best_fold_info.yaml') } }
+            )
+        }
+    }
+
+    test("tensor-only cohort run: shared partition, seeds, PC table and null - stub run") {
+
+        config "../conf/test.config"
+        options "-stub-run"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                vcf = null
+                phenotypes = null
+                infer_sex = false
+                run_pca = false
+                preprocessed_data = "${projectDir}/assets/testdata/small_reprocessed_test.pt"
+                sex_map = "${projectDir}/assets/testdata/sex_map.tsv"
+                pc_map = "${projectDir}/assets/testdata/pc_map.tsv"
+                num_pcs = 3
+                best_params = "${projectDir}/assets/testdata/test_model/L3_run/config.yaml"
+                cv_folds = 2
+                train_seed = 137
+                null_seed = 911
+                execute_step = "cv,explain,null,ablation"
+            }
+        }
+
+        then {
+            def tasks = new File("$outputDir/../work").listFiles().collectMany { it.listFiles() as List }
+                .findAll { new File(it, '.command.run').exists() }
+                .collectEntries { dir ->
+                    def name = new File(dir, '.command.run').readLines().find { it.startsWith('### name:') }
+                    [(name), dir]
+                }
+            def taskDirs = { String process -> tasks.findAll { name, _dir -> name.contains(":${process} (") }.values() as List }
+            def script = { File dir -> new File(dir, '.command.sh').text }
+            def staged = { File dir, String file -> new File(dir, file).canonicalPath }
+
+            def realAblation = taskDirs('SIEVE_TRAIN_SINGLE_ABLATION')
+            def nullTrainings = taskDirs('SIEVE_TRAIN_SINGLE_NULL_ABLATION') + taskDirs('SIEVE_TRAIN_SINGLE_NULL')
+            def singleTrainings = realAblation + nullTrainings
+            def selection = taskDirs('SIEVE_SELECT_BEST_CHECKPOINT')
+            def nullCreation = taskDirs('SIEVE_CREATE_NULL_BASELINE')
+            def cvTrainings = taskDirs('SIEVE_TRAIN_CV')
+            def explanations = tasks.findAll { name, _dir -> name.contains(':SIEVE_EXPLAIN') }.values() as List
+            def pcConsumers = singleTrainings + cvTrainings + explanations + nullCreation
+
+            assertAll(
+                { assert workflow.success },
+                // Partition: the nine single trainings stage the file written by SIEVE_SELECT_BEST_CHECKPOINT.
+                { assert singleTrainings.size() == 9 },
+                { assert selection.size() == 1 },
+                { assert singleTrainings.every { script(it).contains('--split-file best_fold_info.yaml') && !script(it).contains('--val-split') } },
+                { assert singleTrainings.collect { new File(it, 'best_fold_info.yaml').bytes.md5() }.unique() == [new File(selection[0], 'best_fold_info.yaml').bytes.md5()] },
+                // Training seed: given at launch, recorded by every single training.
+                { assert singleTrainings.every { new File(it, 'config.yaml').text.contains('seed: 137') } },
+                // Null: created once, from the PC table, and read by all five null trainings.
+                { assert nullCreation.size() == 1 },
+                { assert nullTrainings.size() == 5 },
+                { assert nullTrainings.collect { staged(it, 'preprocessed_NULL.pt') }.unique() == [new File(nullCreation[0], 'preprocessed_NULL.pt').canonicalPath] },
+                { assert script(nullCreation[0]).contains('--stratify-pc-map pc_map.tsv --stratify-num-pcs 3') },
+                // PC table: one source for CV, single trainings, explanations and null creation, with the run's PC count.
+                { assert cvTrainings.size() == 1 && explanations.size() >= 10 },
+                { assert pcConsumers.collect { staged(it, 'pc_map.tsv') }.unique() == [new File("${projectDir}/assets/testdata/pc_map.tsv").canonicalPath] },
+                { assert (singleTrainings + explanations).every { script(it).contains('--pc-map pc_map.tsv --num-pcs 3') } },
+                // No raw-data stage runs.
+                { assert !tasks.keySet().any { it =~ /SIEVE_PREPROCESS \(|PLINK2_EXOME_PCA|SIEVE_INFER_SEX|SIEVE_PC_TABLE/ } }
+            )
+        }
+    }
+}

@@ -9,6 +9,7 @@ workflow TEST_ABLATION {
     ch_best_params_map_keyed
     ch_null_preprocessed_keyed
     ch_pc_map_keyed
+    ch_split_keyed
 
     main:
     ABLATION(
@@ -17,7 +18,8 @@ workflow TEST_ABLATION {
         ch_sex_map_keyed,
         ch_best_params_map_keyed,
         ch_null_preprocessed_keyed,
-        ch_pc_map_keyed
+        ch_pc_map_keyed,
+        ch_split_keyed
     )
 
     emit:

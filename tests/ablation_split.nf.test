@@ -1,0 +1,78 @@
+nextflow_pipeline {
+
+    name "Ablation trainings on the selected fold's partition"
+    script "../main.nf"
+    tag "pipeline"
+    tag "ablation_split"
+
+    test("ablation and headline null train on the selected fold's partition - stub run") {
+
+        config "../conf/test.config"
+        options "-stub-run"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                execute_step = "cv,explain,null,ablation"
+            }
+        }
+
+        then {
+            // nf-test keeps the work directory next to the output directory; each task's name is in its .command.run.
+            def tasks = new File("$outputDir/../work").listFiles().collectMany { it.listFiles() as List }
+                .findAll { new File(it, '.command.run').exists() }
+                .collectEntries { dir ->
+                    def name = new File(dir, '.command.run').readLines().find { it.startsWith('### name:') }
+                    [(name), dir]
+                }
+            def taskDirs = { String process -> tasks.findAll { name, _dir -> name.contains(":${process} (") }.values() as List }
+            def ablation = taskDirs('SIEVE_TRAIN_SINGLE_ABLATION') + taskDirs('SIEVE_TRAIN_SINGLE_NULL_ABLATION')
+            def headlineNull = taskDirs('SIEVE_TRAIN_SINGLE_NULL')
+            def splitHash = { File dir -> new File(dir, 'best_fold_info.yaml').bytes.md5() }
+
+            assertAll(
+                { assert workflow.success },
+                { assert ablation.size() == 8 },
+                { assert headlineNull.size() == 1 },
+                { assert ablation.every { new File(it, '.command.sh').text.contains('--split-file best_fold_info.yaml') } },
+                { assert ablation.every { !new File(it, '.command.sh').text.contains('--val-split') } },
+                { assert headlineNull.every { new File(it, '.command.sh').text.contains('--split-file best_fold_info.yaml') } },
+                { assert (ablation + headlineNull).collect { splitHash(it) }.unique().size() == 1 }
+            )
+        }
+    }
+
+    test("ablation_use_best_fold_split false keeps the random split - stub run") {
+
+        config "../conf/test.config"
+        options "-stub-run"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                execute_step = "cv,explain,null,ablation"
+                ablation_use_best_fold_split = false
+            }
+        }
+
+        then {
+            def tasks = new File("$outputDir/../work").listFiles().collectMany { it.listFiles() as List }
+                .findAll { new File(it, '.command.run').exists() }
+                .collectEntries { dir ->
+                    def name = new File(dir, '.command.run').readLines().find { it.startsWith('### name:') }
+                    [(name), dir]
+                }
+            def taskDirs = { String process -> tasks.findAll { name, _dir -> name.contains(":${process} (") }.values() as List }
+            def ablation = taskDirs('SIEVE_TRAIN_SINGLE_ABLATION') + taskDirs('SIEVE_TRAIN_SINGLE_NULL_ABLATION')
+            def headlineNull = taskDirs('SIEVE_TRAIN_SINGLE_NULL')
+
+            assertAll(
+                { assert workflow.success },
+                { assert ablation.size() == 8 },
+                { assert ablation.every { new File(it, '.command.sh').text.contains('--val-split') } },
+                { assert ablation.every { !new File(it, '.command.sh').text.contains('--split-file') } },
+                { assert headlineNull.every { new File(it, '.command.sh').text.contains('--split-file best_fold_info.yaml') } }
+            )
+        }
+    }
+}

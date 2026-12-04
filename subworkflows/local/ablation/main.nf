@@ -25,6 +25,7 @@ workflow ABLATION {
     ch_best_params_map_keyed   // channel: [ val(cohort_id), val(resolved training params) ]
     ch_null_preprocessed_keyed // channel: [ val(cohort_id), path(preprocessed_null) ]
     ch_pc_map_keyed            // channel: [ val(cohort_id), path(pc_map) or [] ]
+    ch_split_keyed             // channel: [ val(cohort_id), path(best_fold_info.yaml) or [] ]
 
     main:
 
@@ -54,10 +55,11 @@ workflow ABLATION {
         .combine(ch_sex_map_keyed, by: 0)
         .combine(ch_best_params_map_keyed, by: 0)
         .combine(ch_pc_map_keyed, by: 0)
-        .map { _key, meta, level, val_split, preprocessed, sex_map, best_params_map, pc_map ->
+        .combine(ch_split_keyed, by: 0)
+        .map { _key, meta, level, val_split, preprocessed, sex_map, best_params_map, pc_map, split_file ->
             def ablationParams = new LinkedHashMap(best_params_map)
             ablationParams.put('annotation_level', level)
-            tuple(meta, preprocessed, sex_map, ablationParams, level, val_split, [], pc_map)
+            tuple(meta, preprocessed, sex_map, ablationParams, level, val_split, split_file, pc_map)
         }
 
     SIEVE_TRAIN_SINGLE_ABLATION(ch_ablation_train_input)
@@ -108,7 +110,8 @@ workflow ABLATION {
         .combine(ch_sex_map_keyed, by: 0)
         .combine(ch_best_params_map_keyed, by: 0)
         .combine(ch_pc_map_keyed, by: 0)
-        .map { _key, meta, level, val_split, preprocessed_null, sex_map, best_params_map, pc_map ->
+        .combine(ch_split_keyed, by: 0)
+        .map { _key, meta, level, val_split, preprocessed_null, sex_map, best_params_map, pc_map, split_file ->
             def nullParams = new LinkedHashMap(best_params_map)
             nullParams.put('annotation_level', level)
             tuple(
@@ -118,7 +121,7 @@ workflow ABLATION {
                 nullParams,
                 level,
                 val_split,
-                [],
+                split_file,
                 pc_map
             )
         }

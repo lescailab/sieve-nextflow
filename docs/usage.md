@@ -184,6 +184,8 @@ A `--train_*` value given at launch overrides the file, and the file overrides t
 
 With cross-validation, the null model trains on the train and validation partition of the selected fold (`--null_use_best_fold_split true`), so real and null models differ only in the labels. Without cross-validation the null uses a random split set by `--val_split`.
 
+The ablation models, real and null at every level, train on the same partition (`--ablation_use_best_fold_split true`), so that all levels and their nulls share the same individuals in training and validation. This needs cross-validation in the same run; otherwise, or with `--ablation_use_best_fold_split false`, each ablation model uses a stratified random split set by `--val_split`.
+
 ## Step selection
 
 By default, `--execute_step` is unset and the pipeline requests all defined steps:

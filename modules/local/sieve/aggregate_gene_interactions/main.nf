@@ -3,7 +3,7 @@ process SIEVE_AGGREGATE_GENE_INTERACTIONS {
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
-    container "${(workflow.containerEngine in ['singularity', 'apptainer']) && !task.ext.singularity_pull_docker_container ? 'oras://ghcr.io/lescailab/sieve-container:f7359bcae5deb8fc' : 'ghcr.io/lescailab/sieve-container:f7359bcae5deb8fc'}"
+    container "${(workflow.containerEngine in ['singularity', 'apptainer']) && !task.ext.singularity_pull_docker_container ? 'oras://ghcr.io/lescailab/sieve-container:561af3498b909967' : 'ghcr.io/lescailab/sieve-container:f7359bcae5deb8fc'}"
 
     input:
     tuple val(meta), path(preprocessed), path(variant_rankings), path(gene_rankings)

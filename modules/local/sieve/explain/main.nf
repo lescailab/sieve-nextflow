@@ -4,7 +4,7 @@ process SIEVE_EXPLAIN {
     label 'process_gpu'
 
     conda "${moduleDir}/environment.yml"
-    container "${(workflow.containerEngine in ['singularity', 'apptainer']) && !task.ext.singularity_pull_docker_container ? 'oras://ghcr.io/lescailab/sieve-container:f7359bcae5deb8fc' : 'ghcr.io/lescailab/sieve-container:f7359bcae5deb8fc'}"
+    container "${(workflow.containerEngine in ['singularity', 'apptainer']) && !task.ext.singularity_pull_docker_container ? 'oras://ghcr.io/lescailab/sieve-container:561af3498b909967' : 'ghcr.io/lescailab/sieve-container:f7359bcae5deb8fc'}"
 
     input:
     tuple val(meta), path(checkpoint), path(config), path(preprocessed), val(is_null_baseline), path(pc_map), val(num_pcs), path(sex_map)

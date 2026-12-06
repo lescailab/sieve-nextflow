@@ -862,7 +862,7 @@
 <h2 id="pin-the-pipeline-revision">Pin the pipeline revision<a class="headerlink" href="#pin-the-pipeline-revision" title="Permanent link">&para;</a></h2>
 <p><code>-r</code> with a release tag selects a fixed revision of the pipeline:</p>
 <div class="highlight"><pre><span></span><code>nextflow<span class="w"> </span>run<span class="w"> </span>lescailab/sieve-nextflow<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-r<span class="w"> </span><span class="m">1</span>.0.1<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-r<span class="w"> </span><span class="m">1</span>.4.1<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-profile<span class="w"> </span>docker,gpu<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-params-file<span class="w"> </span>params.yml
 </code></pre></div>
@@ -896,7 +896,7 @@ pipeline_info/pipeline_dag_&lt;timestamp&gt;.html
 <p>These files document runtime parameters, software versions, process timing, and task-level execution status.</p>
 <h2 id="containers-and-environments">Containers and environments<a class="headerlink" href="#containers-and-environments" title="Permanent link">&para;</a></h2>
 <p>Local modules point to a pinned container image:</p>
-<div class="highlight"><pre><span></span><code>ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f
+<div class="highlight"><pre><span></span><code>ghcr.io/lescailab/sieve-container:f7359bcae5deb8fc
 </code></pre></div>
 <p>Use a container profile for portable execution:</p>
 <div class="highlight"><pre><span></span><code>-profile<span class="w"> </span>docker,gpu
@@ -933,7 +933,7 @@ pipeline_info/pipeline_dag_&lt;timestamp&gt;.html
 <h2 id="resume-behaviour">Resume behaviour<a class="headerlink" href="#resume-behaviour" title="Permanent link">&para;</a></h2>
 <p>Nextflow <code>-resume</code> can reuse previous task outputs:</p>
 <div class="highlight"><pre><span></span><code>nextflow<span class="w"> </span>run<span class="w"> </span>lescailab/sieve-nextflow<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-r<span class="w"> </span><span class="m">1</span>.0.1<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-r<span class="w"> </span><span class="m">1</span>.4.1<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-profile<span class="w"> </span>docker,gpu<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-params-file<span class="w"> </span>params.yml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-resume

@@ -3,6 +3,13 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.4.1 - 2026-12-06
+
+### `Changed`
+
+- SIEVE 1.4.1 container: faster training on GPU, reducing cloud cost, with training reproducible on a given GPU.
+- The pipeline version follows the SIEVE framework version from this release.
+
 ## v1.0.1 - 2026-12-04
 
 ### `Fixed`

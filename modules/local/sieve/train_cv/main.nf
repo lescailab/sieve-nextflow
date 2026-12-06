@@ -4,7 +4,7 @@ process SIEVE_TRAIN_CV {
     label 'process_gpu'
 
     conda "${moduleDir}/environment.yml"
-    container "${(workflow.containerEngine in ['singularity', 'apptainer']) && !task.ext.singularity_pull_docker_container ? 'oras://ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f' : 'ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f'}"
+    container "${(workflow.containerEngine in ['singularity', 'apptainer']) && !task.ext.singularity_pull_docker_container ? 'oras://ghcr.io/lescailab/sieve-container:f7359bcae5deb8fc' : 'ghcr.io/lescailab/sieve-container:f7359bcae5deb8fc'}"
 
     input:
     tuple val(meta), path(preprocessed), path(sex_map), val(train_params), val(level), val(cv_folds), path(pc_map)

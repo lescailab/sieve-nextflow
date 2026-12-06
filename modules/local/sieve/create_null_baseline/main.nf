@@ -3,7 +3,7 @@ process SIEVE_CREATE_NULL_BASELINE {
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
-    container "${(workflow.containerEngine in ['singularity', 'apptainer']) && !task.ext.singularity_pull_docker_container ? 'oras://ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f' : 'ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f'}"
+    container "${(workflow.containerEngine in ['singularity', 'apptainer']) && !task.ext.singularity_pull_docker_container ? 'oras://ghcr.io/lescailab/sieve-container:f7359bcae5deb8fc' : 'ghcr.io/lescailab/sieve-container:f7359bcae5deb8fc'}"
 
     input:
     tuple val(meta), path(preprocessed), val(seed), path(pc_map), val(num_pcs), val(n_strata)

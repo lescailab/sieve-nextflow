@@ -16,8 +16,8 @@
 
 ### SIEVE runtime images used by this pipeline
 
-- Docker/Wave: `ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f`
-- Singularity/Apptainer ORAS: `oras://ghcr.io/lescailab/sieve-container:e8927b0fa4e8ff4f`
+- Docker/Wave: `ghcr.io/lescailab/sieve-container:f7359bcae5deb8fc`
+- Singularity/Apptainer ORAS: `oras://ghcr.io/lescailab/sieve-container:f7359bcae5deb8fc`
 
 ## Software packaging/containerisation tools
 

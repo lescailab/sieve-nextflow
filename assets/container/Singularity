@@ -3,9 +3,11 @@ From: nvidia/cuda:12.6.3-runtime-ubuntu24.04
 
 # Singularity/Apptainer counterpart of the Dockerfile in this folder: same
 # base image, same micromamba install of environment.yml, same environment.
+# Built with Wave (--singularity --context .), which replaces
+# {{wave_context_dir}} with the directory of the uploaded build context.
 
 %files
-    environment.yml /tmp/environment.yml
+    {{wave_context_dir}}/environment.yml /tmp/environment.yml
 
 %environment
     export MAMBA_ROOT_PREFIX=/opt/conda

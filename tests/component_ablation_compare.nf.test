@@ -41,7 +41,12 @@ nextflow_process {
                     assert summaryYaml.contains("best_level: L3")
                 },
                 { assert process.out.versions },
-                { assert snapshot(process.out.versions).match("versions") }
+                // The recorded versions change with every release, so the test checks their shape only
+                {
+                    def versionsText = new File(process.out.versions.get(0).toString()).text
+                    assert versionsText.contains("SIEVE_ABLATION_COMPARE")
+                    assert versionsText =~ /(?m)^\s+\w+: "?[^"\s]+"?\s*$/
+                }
             )
         }
     }

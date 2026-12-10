@@ -17,9 +17,12 @@ process SIEVE_ABLATION_COMPARE {
 
     script:
     def args = task.ext.args ?: ''
+    // Each run directory is named explicitly: the level is then read from its config.yaml,
+    // so a directory whose name carries no level (the main analysis's best fold) is kept.
+    def runDirArgs = (run_dirs instanceof List ? run_dirs : [run_dirs]).collect { run_dir -> "--run-dir ${run_dir}" }.join(' ')
     """
     sieve-ablation-compare \\
-        --results-dir . \\
+        ${runDirArgs} \\
         --out-summary-tsv ablation_summary.tsv \\
         --out-summary-yaml ablation_summary.yaml \\
         ${args}

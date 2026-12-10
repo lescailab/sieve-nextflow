@@ -89,6 +89,12 @@ workflow SIEVE {
     ch_best_checkpoint_keyed = channel.empty()
     ch_null_preprocessed_keyed = channel.empty()
     ch_best_fold_info_keyed = channel.empty()
+    ch_main_selection_payload = channel.empty()
+    ch_main_corrected = channel.empty()
+    ch_main_calibrated = channel.empty()
+    ch_main_gene_list_delta = channel.empty()
+    ch_main_gene_list_zattr = channel.empty()
+    ch_main_variant_significance = channel.empty()
 
     if (needBestCheckpoint || needExplain || targetNull || targetAblation) {
         TRAIN_AND_EXPLAIN(
@@ -119,6 +125,12 @@ workflow SIEVE {
         ch_best_checkpoint_keyed = TRAIN_AND_EXPLAIN.out.best_checkpoint_keyed
         ch_null_preprocessed_keyed = TRAIN_AND_EXPLAIN.out.null_preprocessed_keyed
         ch_best_fold_info_keyed = TRAIN_AND_EXPLAIN.out.best_fold_info_keyed
+        ch_main_selection_payload = TRAIN_AND_EXPLAIN.out.main_selection_payload
+        ch_main_corrected = TRAIN_AND_EXPLAIN.out.main_corrected
+        ch_main_calibrated = TRAIN_AND_EXPLAIN.out.main_calibrated
+        ch_main_gene_list_delta = TRAIN_AND_EXPLAIN.out.main_gene_list_delta
+        ch_main_gene_list_zattr = TRAIN_AND_EXPLAIN.out.main_gene_list_zattr
+        ch_main_variant_significance = TRAIN_AND_EXPLAIN.out.main_variant_significance
     }
 
     //
@@ -164,7 +176,9 @@ workflow SIEVE {
     ch_ablation_variant_significance_l1 = channel.empty()
     ch_ablation_variant_significance_l2 = channel.empty()
     ch_ablation_variant_significance_l3 = channel.empty()
-    ch_published_ablation_comparison = channel.empty()
+    ch_published_ablation_summary = channel.empty()
+    ch_published_ablation_ranking_delta = channel.empty()
+    ch_published_ablation_ranking_zattr = channel.empty()
 
     if (targetAblation) {
         // A fold partition exists only when cross-validation runs in this pipeline run: the condition of nullUsesFoldSplit
@@ -176,6 +190,12 @@ workflow SIEVE {
         }
         def ch_ablation_split_keyed = ablationUsesFoldSplit ? ch_best_fold_info_keyed : channel.value(tuple(cohortMeta.id, []))
 
+        // When this run trains the main model and its null, the ablation takes default_train_level
+        // from the main analysis (the best CV fold, or the single training when cv_folds <= 1)
+        // instead of training that level again. A supplied checkpoint carries no training
+        // metrics, so the ablation then trains the level itself.
+        def reuseMainLevel = targetNull && !useProvidedBestCheckpoint
+
         ABLATION(
             ch_selection_meta,
             PREPROCESS.out.preprocessed_keyed,
@@ -183,11 +203,20 @@ workflow SIEVE {
             ch_best_params_map_keyed,
             ch_null_preprocessed_keyed,
             PREPROCESS.out.pc_map_keyed,
-            ch_ablation_split_keyed
+            ch_ablation_split_keyed,
+            reuseMainLevel,
+            ch_main_selection_payload,
+            ch_main_corrected,
+            ch_main_calibrated,
+            ch_main_gene_list_delta,
+            ch_main_gene_list_zattr,
+            ch_main_variant_significance
         )
         ch_versions = ch_versions.mix(ABLATION.out.versions)
         ch_plot_sources = ch_plot_sources.mix(ABLATION.out.plot_sources)
-        ch_published_ablation_comparison = ABLATION.out.published_ablation_comparison
+        ch_published_ablation_summary = ABLATION.out.published_ablation_summary
+        ch_published_ablation_ranking_delta = ABLATION.out.published_ranking_delta
+        ch_published_ablation_ranking_zattr = ABLATION.out.published_ranking_zattr
         ch_published_co2 = ch_published_co2.mix(ABLATION.out.published_co2)
 
         // Split per-level channels by meta.level for publishing
@@ -362,7 +391,9 @@ workflow SIEVE {
     ablation_variant_significance_l1    = ch_ablation_variant_significance_l1
     ablation_variant_significance_l2    = ch_ablation_variant_significance_l2
     ablation_variant_significance_l3    = ch_ablation_variant_significance_l3
-    ablation_comparison_summary         = ch_published_ablation_comparison
+    ablation_comparison_summary         = ch_published_ablation_summary
+    ablation_ranking_delta              = ch_published_ablation_ranking_delta
+    ablation_ranking_zattr              = ch_published_ablation_ranking_zattr
     epistasis_audit                     = ch_published_epistasis_audit
     gene_interactions                   = ch_published_gene_interactions
     validation                          = ch_published_validation

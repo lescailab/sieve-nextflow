@@ -136,9 +136,11 @@ Important files:
 
 ```text
 <cohort_id>/ablation/comparison_levels/
+<cohort_id>/ablation/comparison_levels/delta_rank/
+<cohort_id>/ablation/comparison_levels/z_attribution/
 <cohort_id>/ablation/gene_significance_rankings_delta/L*/
 <cohort_id>/ablation/gene_significance_rankings_zattr/L*/
-<cohort_id>/ablation/variants_significance_rankings/
+<cohort_id>/ablation/variants_significance_rankings/L*/
 ```
 
 Key files:
@@ -154,7 +156,7 @@ gene_list_by_z_attribution.tsv
 variant_significance_rankings.csv
 ```
 
-The current output target for `variant_significance_rankings.csv` is shared across levels, so repeated L0-L3 emissions can publish to the same directory.
+`ablation_summary.tsv` lists the validation AUC of the real model at each level. At `--default_train_level` the row is the best cross-validation fold of the main analysis, and the other levels are single trainings on that fold's partition. `delta_rank/` compares the bootstrap-calibrated rankings of the levels by delta rank, the primary comparison; `z_attribution/` compares the chrX-corrected rankings by z-attribution, for visualisation. Each holds `ablation_jaccard_matrix.tsv`, `level_specific_variants.tsv` and `ablation_comparison_plot.png`.
 
 ## Epistasis
 

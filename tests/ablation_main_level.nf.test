@@ -1,0 +1,85 @@
+nextflow_pipeline {
+
+    name "Ablation at the cross-validated level uses the main analysis"
+    script "../main.nf"
+    tag "pipeline"
+    tag "ablation_main_level"
+
+    test("default run: L3 comes from the best fold, the main null and the main comparison - stub run") {
+
+        config "../conf/test.config"
+        options "-stub-run"
+
+        when {
+            params {
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            // nf-test keeps the work directory next to the output directory; each task's name is in its .command.run.
+            def tasks = new File("$outputDir/../work").listFiles().collectMany { it.listFiles() as List }
+                .findAll { new File(it, '.command.run').exists() }
+                .collectEntries { dir ->
+                    def name = new File(dir, '.command.run').readLines().find { it.startsWith('### name:') }
+                    [(name), dir]
+                }
+            def taskNames = tasks.keySet() as List
+            def taskDir = { String fragment -> tasks.find { name, _dir -> name.contains(fragment) }?.value }
+            def md5 = { File f -> f.bytes.md5() }
+            def out = "$outputDir/cohort"
+
+            def summaryTask = taskDir(':SIEVE_ABLATION_COMPARE (')
+            def deltaTask = taskDir(':SIEVE_ABLATION_RANKING_COMPARE_DELTA (')
+            def zattrTask = taskDir(':SIEVE_ABLATION_RANKING_COMPARE_ZATTR (')
+            def mainBootstrap = taskDir(':TRAIN_AND_EXPLAIN:SIEVE_BOOTSTRAP_NULL_CALIBRATION (')
+            def mainChrx = taskDir(':TRAIN_AND_EXPLAIN:SIEVE_CORRECT_CHRX_BIAS (')
+
+            assertAll(
+                { assert workflow.success },
+                // No ablation task at L3: these are the tasks whose outputs collided with the main analysis
+                { assert !taskNames.any { it.contains('ABLATION') && it.contains('ablation_L3') } },
+                { assert !taskNames.any { it.contains(':ABLATION:') && it.contains('(cohort:L3)') } },
+                // Cross-level steps read the main analysis at L3
+                { assert new File(summaryTask, 'cv_best_fold_selection_payload/results.yaml').exists() },
+                { assert md5(new File(deltaTask, 'L3_calibrated_variant_rankings.csv')) == md5(new File(mainBootstrap, 'calibrated_rankings.csv')) },
+                { assert md5(new File(zattrTask, 'L3_sieve_variant_rankings.csv')) == md5(new File(mainChrx, 'corrected/corrected_variant_rankings.csv')) },
+                { assert new File(deltaTask, '.command.sh').text.contains('--score-column delta_rank') },
+                { assert new File(zattrTask, '.command.sh').text.contains('--score-column z_attribution') },
+                // Both bootstraps read the comparison output of their level
+                { assert tasks.findAll { name, _dir -> name.contains('BOOTSTRAP') }.values().every { new File(it, 'variant_rankings_with_significance.csv').exists() } },
+                // Per-level published outputs, the main level included
+                { assert ['L0', 'L1', 'L2', 'L3'].every { new File("$out/ablation/variants_significance_rankings/$it/variant_significance_rankings.csv").exists() } },
+                { assert ['L0', 'L1', 'L2', 'L3'].every { new File("$out/ablation/gene_significance_rankings_delta/$it/gene_list_by_delta_rank.tsv").exists() } },
+                { assert ['delta_rank', 'z_attribution'].every { new File("$out/ablation/comparison_levels/$it/ablation_jaccard_matrix.tsv").exists() } },
+                { assert ['delta_rank', 'z_attribution'].every { new File("$out/ablation/comparison_levels/$it/ablation_comparison_plot.png").exists() } },
+                { assert md5(new File("$out/attribution_comparison/L3/calibrated_rankings.csv")) == md5(new File(mainBootstrap, 'calibrated_rankings.csv')) }
+            )
+        }
+    }
+
+    test("ablation alone trains every level - stub run") {
+
+        config "../conf/test.config"
+        options "-stub-run"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                execute_step = "ablation"
+            }
+        }
+
+        then {
+            def taskNames = new File("$outputDir/../work").listFiles().collectMany { it.listFiles() as List }
+                .findAll { new File(it, '.command.run').exists() }
+                .collect { dir -> new File(dir, '.command.run').readLines().find { it.startsWith('### name:') } }
+
+            assertAll(
+                { assert workflow.success },
+                { assert ['L0', 'L1', 'L2', 'L3'].every { level -> taskNames.any { it.contains(":SIEVE_TRAIN_SINGLE_ABLATION (cohort:ablation_${level}:") } } },
+                { assert ['L0', 'L1', 'L2', 'L3'].every { level -> taskNames.any { it.contains(":SIEVE_TRAIN_SINGLE_NULL_ABLATION (cohort:null_ablation_${level}:") } } }
+            )
+        }
+    }
+}

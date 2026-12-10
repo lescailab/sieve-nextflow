@@ -90,6 +90,8 @@ workflow NFCORE_SIEVE {
     ablation_variant_significance_l2 = SIEVE.out.ablation_variant_significance_l2
     ablation_variant_significance_l3 = SIEVE.out.ablation_variant_significance_l3
     ablation_comparison_summary      = SIEVE.out.ablation_comparison_summary
+    ablation_ranking_delta           = SIEVE.out.ablation_ranking_delta
+    ablation_ranking_zattr           = SIEVE.out.ablation_ranking_zattr
     epistasis_audit                  = SIEVE.out.epistasis_audit
     gene_interactions                = SIEVE.out.gene_interactions
     validation                       = SIEVE.out.validation
@@ -219,6 +221,8 @@ workflow {
     ablation_variant_significance_l2 = NFCORE_SIEVE.out.ablation_variant_significance_l2
     ablation_variant_significance_l3 = NFCORE_SIEVE.out.ablation_variant_significance_l3
     ablation_comparison_summary      = NFCORE_SIEVE.out.ablation_comparison_summary
+    ablation_ranking_delta           = NFCORE_SIEVE.out.ablation_ranking_delta
+    ablation_ranking_zattr           = NFCORE_SIEVE.out.ablation_ranking_zattr
     epistasis_audit                  = NFCORE_SIEVE.out.epistasis_audit
     gene_interactions                = NFCORE_SIEVE.out.gene_interactions
     validation                       = NFCORE_SIEVE.out.validation
@@ -233,15 +237,15 @@ output {
     null_dataset                     { path "${params.cohort_id}/null_baselines/L3/null_dataset" }
     preprocessed_dataset             { path "${params.cohort_id}/data" }
 
-    real_training                    { path "${params.cohort_id}/real_experiments/L3/training" }
-    real_cv_folds                    { path "${params.cohort_id}/real_experiments/L3/cross_fold" }
-    real_attributions                { path "${params.cohort_id}/real_experiments/L3/attributions" }
+    real_training                    { path "${params.cohort_id}/real_experiments/${params.default_train_level}/training" }
+    real_cv_folds                    { path "${params.cohort_id}/real_experiments/${params.default_train_level}/cross_fold" }
+    real_attributions                { path "${params.cohort_id}/real_experiments/${params.default_train_level}/attributions" }
 
-    null_training_l3                 { path "${params.cohort_id}/null_baselines/L3/training" }
-    null_attributions_l3             { path "${params.cohort_id}/null_baselines/L3/attributions" }
-    null_comparison_l3               { path "${params.cohort_id}/attribution_comparison/L3" }
-    null_comparison_corrected_l3     { path "${params.cohort_id}/attribution_comparison/L3" }
-    bootstrap_calibration_l3         { path "${params.cohort_id}/attribution_comparison/L3" }
+    null_training_l3                 { path "${params.cohort_id}/null_baselines/${params.default_train_level}/training" }
+    null_attributions_l3             { path "${params.cohort_id}/null_baselines/${params.default_train_level}/attributions" }
+    null_comparison_l3               { path "${params.cohort_id}/attribution_comparison/${params.default_train_level}" }
+    null_comparison_corrected_l3     { path "${params.cohort_id}/attribution_comparison/${params.default_train_level}" }
+    bootstrap_calibration_l3         { path "${params.cohort_id}/attribution_comparison/${params.default_train_level}" }
 
     gene_list_delta                  { path "${params.cohort_id}/discovery" }
     gene_list_zattr                  { path "${params.cohort_id}/discovery" }
@@ -286,12 +290,14 @@ output {
     ablation_gene_zattr_l1           { path "${params.cohort_id}/ablation/gene_significance_rankings_zattr/L1" }
     ablation_gene_zattr_l2           { path "${params.cohort_id}/ablation/gene_significance_rankings_zattr/L2" }
     ablation_gene_zattr_l3           { path "${params.cohort_id}/ablation/gene_significance_rankings_zattr/L3" }
-    ablation_variant_significance_l0 { path "${params.cohort_id}/ablation/variants_significance_rankings" }
-    ablation_variant_significance_l1 { path "${params.cohort_id}/ablation/variants_significance_rankings" }
-    ablation_variant_significance_l2 { path "${params.cohort_id}/ablation/variants_significance_rankings" }
-    ablation_variant_significance_l3 { path "${params.cohort_id}/ablation/variants_significance_rankings" }
+    ablation_variant_significance_l0 { path "${params.cohort_id}/ablation/variants_significance_rankings/L0" }
+    ablation_variant_significance_l1 { path "${params.cohort_id}/ablation/variants_significance_rankings/L1" }
+    ablation_variant_significance_l2 { path "${params.cohort_id}/ablation/variants_significance_rankings/L2" }
+    ablation_variant_significance_l3 { path "${params.cohort_id}/ablation/variants_significance_rankings/L3" }
 
     ablation_comparison_summary      { path "${params.cohort_id}/ablation/comparison_levels" }
+    ablation_ranking_delta           { path "${params.cohort_id}/ablation/comparison_levels/delta_rank" }
+    ablation_ranking_zattr           { path "${params.cohort_id}/ablation/comparison_levels/z_attribution" }
 
     epistasis_audit                  { path "${params.cohort_id}/epistasis/L3/epistasis_audit" }
     gene_interactions                { path "${params.cohort_id}/epistasis/L3/gene_interactions" }

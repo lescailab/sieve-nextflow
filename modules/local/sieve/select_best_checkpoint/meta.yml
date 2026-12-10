@@ -40,6 +40,20 @@ output:
       - cv_folds_summary.tsv:
           type: file
           description: Ranking summary across CV folds
+  best_fold_info:
+    - - meta:
+          type: map
+          description: Cohort-level metadata map
+      - best_fold_info.yaml:
+          type: file
+          description: Train and validation partition and metrics of the selected fold
+  selection_payload:
+    - - meta:
+          type: map
+          description: Cohort-level metadata map
+      - cv_best_fold_selection_payload:
+          type: directory
+          description: Selected fold as an ablation run directory (results.yaml with auc and accuracy, config.yaml)
   versions: &1
     - - "${task.process}":
           type: string

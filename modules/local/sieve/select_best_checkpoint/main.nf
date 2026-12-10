@@ -11,6 +11,7 @@ process SIEVE_SELECT_BEST_CHECKPOINT {
     output:
     tuple val(meta), path('best_checkpoint.pt'), path('best_fold_config.yaml'), path('best_fold_id.txt'), path('cv_folds_summary.tsv'), emit: best_checkpoint
     tuple val(meta), path('best_fold_info.yaml'), emit: best_fold_info
+    tuple val(meta), path('cv_best_fold_selection_payload'), emit: selection_payload
     path "versions.yml", emit: versions, topic: 'versions'
     when:
     task.ext.when == null || task.ext.when
@@ -36,6 +37,16 @@ process SIEVE_SELECT_BEST_CHECKPOINT {
         --out-best-fold-id best_fold_id.txt \
         --out-summary cv_folds_summary.tsv \
         --out-best-fold-info best_fold_info.yaml
+
+    # The selected fold as an ablation run directory: sieve-ablation-compare reads the
+    # validation metrics from results.yaml (auc, accuracy) and the level from config.yaml.
+    mkdir -p cv_best_fold_selection_payload
+    cp best_fold_config.yaml cv_best_fold_selection_payload/config.yaml
+    awk -F': ' '
+        \$1 == "best_val_auc"      { print "auc: " \$2 }
+        \$1 == "best_val_accuracy" { print "accuracy: " \$2 }
+        \$1 == "fold_index" || \$1 == "best_epoch" || \$1 == "epochs_trained" { print }
+    ' best_fold_info.yaml > cv_best_fold_selection_payload/results.yaml
 
     python - <<'PY' > .python_version.tmp
 import sys
@@ -64,6 +75,10 @@ fold: 2
 train_sample_indices: [0, 2, 3]
 val_sample_indices: [1]
 EOF_FOLD_INFO
+
+    mkdir -p cv_best_fold_selection_payload
+    cp best_fold_config.yaml cv_best_fold_selection_payload/config.yaml
+    printf 'auc: 0.83\naccuracy: 0.74\nfold_index: 2\n' > cv_best_fold_selection_payload/results.yaml
 
     cat <<'EOF_SUMMARY' > cv_folds_summary.tsv
 fold_id	auc	accuracy	loss	metrics_yaml	config_yaml	checkpoint

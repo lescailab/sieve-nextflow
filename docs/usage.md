@@ -174,7 +174,7 @@ nextflow run lescailab/sieve-nextflow \
 
 ### Cohort run on Google Batch from tensors
 
-One run per cohort trains the main level with cross-validation, explains the selected model, trains and compares the null, and repeats training, explanation and null comparison at levels L0 to L3 on the selected fold's partition. The inputs are the converted tensor, the sex map and the PC table; no VCF or phenotype file is needed.
+One run per cohort trains the main level with cross-validation, explains the selected model, trains and compares the null, and repeats training, explanation and null comparison at the other levels on the selected fold's partition. At the main level, the ablation uses the selected fold and its null. The inputs are the converted tensor, the sex map and the PC table; no VCF or phenotype file is needed.
 
 Google Cloud settings go in a separate configuration file:
 
@@ -231,9 +231,9 @@ The hyperparameters come from one of three sources:
 
 A `--train_*` value given at launch overrides the file, and the file overrides the built-in defaults listed in the parameter tables. Run-specific keys in the file (paths, `cv`, `level`, `experiment_name`, `output_dir`) are ignored. PC settings come only from the pipeline parameters: `pc_map` and `num_pcs` in the file are not used.
 
-With cross-validation, the null model trains on the same individuals and the same train and validation partition as the selected fold, with permuted labels (`--null_use_best_fold_split true`). The cross-validation folds are trained in one process seeded once with `--train_seed`, so a fold after the first starts from a different random state than the separately seeded null model. Without cross-validation the null uses a random split set by `--val_split`.
+With cross-validation, the null model trains on the same individuals and the same train and validation partition as the selected fold, with permuted labels (`--null_use_best_fold_split true`). Each cross-validation fold is seeded with `--train_seed` before its training starts, so a single training on a fold's partition reproduces that fold, and the null model starts from the same random state as the selected fold. Without cross-validation the null uses a random split set by `--val_split`.
 
-The ablation models, real and null at every level, train on the same partition (`--ablation_use_best_fold_split true`). Each ablation model is a separate training seeded with `--train_seed`, so at every level the real and null models differ only in their labels. This needs cross-validation in the same run, with `--cv_folds` above 1 and no `--best_checkpoint`; otherwise, or with `--ablation_use_best_fold_split false`, each ablation model uses a stratified random split set by `--val_split`. Grid-search trainings use their own split.
+The ablation models, real and null at every level, train on the same partition (`--ablation_use_best_fold_split true`). At `--default_train_level` the ablation uses the selected fold and the main null model instead of training them again. Each ablation model is a separate training seeded with `--train_seed`, so at every level the real and null models differ only in their labels. This needs cross-validation in the same run, with `--cv_folds` above 1 and no `--best_checkpoint`; otherwise, or with `--ablation_use_best_fold_split false`, each ablation model uses a stratified random split set by `--val_split`. Grid-search trainings use their own split.
 
 ## Step selection
 
@@ -277,7 +277,7 @@ Common profiles defined in `nextflow.config`:
 | `docker` | Run processes in Docker containers. |
 | `singularity` / `apptainer` | Run processes with Singularity or Apptainer. |
 | `conda` / `mamba` | Build module Conda environments. |
-| `gpu` | Adds GPU runtime options and process accelerators for GPU-capable profiles. |
+| `gpu` | Adds GPU runtime options and process accelerators for GPU-capable profiles, and sets `--num_workers 2`. |
 | `wave` | Enables Wave with frozen conda/container strategy. |
 | `google_batch_a100_no_fusion` | Google Batch executor with A100 GPU machines; standard GCS file staging (Fusion disabled). Combine with `docker,gpu`. |
 | `debug` | Enables additional process-name validation and debug settings. |
@@ -310,6 +310,9 @@ Training defaults are configured in `nextflow.config` and exposed in `nextflow_s
 | `--train_chunk_size` | `3000` |
 | `--null_seed` | `42` |
 | `--null_bootstrap` | `1000` |
+| `--num_workers` | `0`; `2` with the `gpu` profile |
+
+`--num_workers` sets the DataLoader worker processes of every training step. The workers build the batches while the GPU trains, and the trained model is the same with any number of workers. Each worker is a fork of the training process and holds the dataset in memory, so the memory available to a training task must cover one copy per worker in addition to the main process.
 
 The internal grid-search parameters are:
 

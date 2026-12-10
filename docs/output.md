@@ -41,14 +41,20 @@ The exact contents depend on `--execute_step` and shortcut artefacts.
 | `<cohort_id>/discovery/gene_list_by_delta_rank.tsv` | Primary gene ranking derived from bootstrap-resampled null attributions. Delta-rank is scale-free and stable across annotation levels. |
 | `<cohort_id>/discovery/gene_list_by_z_attribution.tsv` | Secondary diagnostic gene ranking. The per-chromosome z-score flattens genome-wide signal and is retained for Manhattan-plot visualisation and continuity with earlier runs. |
 | `<cohort_id>/discovery/variant_significance_rankings.csv` | Variant-level ranking corresponding to the published discovery results. |
-| `<cohort_id>/ablation/comparison_levels/` | Cross-level ablation summaries and comparison plot. |
+| `<cohort_id>/ablation/comparison_levels/ablation_summary.{tsv,yaml}` | Validation AUC, accuracy and loss of the real model at each annotation level. |
+| `<cohort_id>/ablation/comparison_levels/delta_rank/` | Cross-level comparison of the bootstrap-calibrated rankings by delta rank, the primary comparison: Jaccard overlap of the top-ranked variants, level-specific variants and plot. |
+| `<cohort_id>/ablation/comparison_levels/z_attribution/` | The same comparison of the chrX-corrected rankings by z-attribution, for visualisation. |
 | `<cohort_id>/ablation/gene_significance_rankings_delta/L*/` | Gene lists ranked by delta rank. |
 | `<cohort_id>/ablation/gene_significance_rankings_zattr/L*/` | Gene lists ranked by z-attribution. |
-| `<cohort_id>/ablation/variants_significance_rankings/` | Variant significance ranking table emitted by gene-list generation. |
+| `<cohort_id>/ablation/variants_significance_rankings/L*/` | Variant significance ranking table emitted by gene-list generation at each level. |
 | `<cohort_id>/epistasis/L3/epistasis_audit/` | Epistasis validation output when interactions are available. |
 | `<cohort_id>/epistasis/L3/gene_interactions/` | Gene interaction tables and network edge/node tables. |
 | `<cohort_id>/validation/` | Discovery validation report and collected plots when selected. |
 | `pipeline_info/` | Nextflow trace, timeline, report, DAG, parameter snapshot, and software versions. |
+
+## Annotation levels in the ablation
+
+The main analysis trains, explains and compares the model at `--default_train_level` (L3 by default), and publishes it under that level. When the main analysis and its null model run in the same invocation, the ablation takes this level from the main analysis: the best cross-validation fold (or the single training when `--cv_folds 1`), its null model, comparison and bootstrap calibration. The ablation trains the other levels on the best fold's partition. A run with `--execute_step ablation` alone, or with a supplied `--best_checkpoint`, trains every level in the ablation.
 
 ## Notes
 

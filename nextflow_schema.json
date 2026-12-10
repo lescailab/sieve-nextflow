@@ -270,6 +270,12 @@
                     "description": "Build the model with the chromosome embedding (the framework default). False passes --no-chromosome-embedding to every training step, which builds the model with the relative-position bucket only. Explanation rebuilds the architecture recorded in the training config.",
                     "hidden": true
                 },
+                "num_workers": {
+                    "type": "integer",
+                    "default": 0,
+                    "minimum": 0,
+                    "description": "DataLoader worker processes for every training step (sieve-train --num-workers). Workers build the batches while the GPU trains; results are identical to 0 workers. Each worker is a fork of the training process and holds the dataset in memory, so the memory request must cover one copy per worker (tens of gigabytes for exome cohorts of a few thousand samples). The gpu profile sets 2."
+                },
                 "train_lr": {
                     "type": ["number", "null"],
                     "description": "Optional fixed learning rate. When set together with --train_lambda_attr and --train_latent_dim the grid search is skipped.",

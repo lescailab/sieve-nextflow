@@ -3,7 +3,7 @@ process SIEVE_ABLATION_RANKING_COMPARE {
     label 'process_low'
 
     conda "${moduleDir}/environment.yml"
-    container "${(workflow.containerEngine in ['singularity', 'apptainer']) && !task.ext.singularity_pull_docker_container ? 'oras://ghcr.io/lescailab/sieve-container:561af3498b909967' : 'ghcr.io/lescailab/sieve-container:f7359bcae5deb8fc'}"
+    container "${(workflow.containerEngine in ['singularity', 'apptainer']) && !task.ext.singularity_pull_docker_container ? 'oras://ghcr.io/lescailab/sieve-container:4e5ee912a61cbf6c' : 'ghcr.io/lescailab/sieve-container:1e0bcf9c7cb1e7c8'}"
 
     input:
     val meta
@@ -20,7 +20,6 @@ process SIEVE_ABLATION_RANKING_COMPARE {
     """
     sieve-compare-ablation-rankings \\
         --ranking-dir . \\
-        --score-column z_attribution \\
         --top-k 50,100,200,500 \\
         --out-jaccard ablation_jaccard_matrix.tsv \\
         --out-level-specific level_specific_variants.tsv \\
@@ -35,7 +34,9 @@ END_VERSIONS
     """
 
     stub:
+    def args = task.ext.args ?: ''
     """
+    # sieve-compare-ablation-rankings options: ${args}
     cat <<'EOF_TSV' > ablation_jaccard_matrix.tsv
 top_k\tlevel_a\tlevel_b\tjaccard\toverlap\tsize_a\tsize_b\tunion
 50\tL0\tL1\t0.3500\t21\t50\t50\t60

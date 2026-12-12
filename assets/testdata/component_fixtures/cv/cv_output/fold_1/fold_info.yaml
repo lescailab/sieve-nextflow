@@ -1,4 +1,17 @@
-metrics:
-  auc: 0.4
-  accuracy: 0.5
-  loss: 3.5186172081157565
+fold_index: 1
+n_folds: 2
+random_seed: 42
+n_train_samples: 4
+n_val_samples: 2
+train_sample_indices:
+- 0
+- 1
+- 2
+- 3
+val_sample_indices:
+- 4
+- 5
+best_epoch: 1
+best_val_auc: 0.4
+best_val_accuracy: 0.5
+epochs_trained: 2

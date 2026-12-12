@@ -8,7 +8,7 @@ Reproducibility comes from pinning the pipeline revision, recording parameters, 
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r 1.4.1 \
+  -r 1.4.2 \
   -profile docker,gpu \
   -params-file params.yml
 ```
@@ -60,7 +60,7 @@ These files document runtime parameters, software versions, process timing, and 
 Local modules point to a pinned container image:
 
 ```text
-ghcr.io/lescailab/sieve-container:f7359bcae5deb8fc
+ghcr.io/lescailab/sieve-container:1e0bcf9c7cb1e7c8
 ```
 
 Use a container profile for portable execution:
@@ -95,7 +95,7 @@ Nextflow `-resume` can reuse previous task outputs:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r 1.4.1 \
+  -r 1.4.2 \
   -profile docker,gpu \
   -params-file params.yml \
   -resume

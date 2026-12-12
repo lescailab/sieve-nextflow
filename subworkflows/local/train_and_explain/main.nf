@@ -55,6 +55,7 @@ workflow TRAIN_AND_EXPLAIN {
     //
     ch_best_checkpoint_keyed = channel.empty()
     ch_best_fold_info_keyed = channel.empty()
+    ch_main_selection_payload = channel.empty()
     ch_published_co2 = channel.empty()
     ch_published_null_dataset = channel.empty()
     ch_published_best_model = channel.empty()
@@ -103,6 +104,7 @@ workflow TRAIN_AND_EXPLAIN {
             ch_plot_sources = ch_plot_sources.mix(SIEVE_TRAIN_SINGLE_MAIN.out.selection_payload.map { _meta, run_dir -> run_dir })
 
             ch_published_co2 = ch_published_co2.mix(SIEVE_TRAIN_SINGLE_MAIN.out.emissions.map { _meta, emissions -> emissions })
+            ch_main_selection_payload = SIEVE_TRAIN_SINGLE_MAIN.out.selection_payload
 
             ch_best_checkpoint_keyed = SIEVE_TRAIN_SINGLE_MAIN.out.train_artifacts.map { meta, _results, config, model ->
                 tuple(meta.id, model, config)
@@ -146,6 +148,8 @@ workflow TRAIN_AND_EXPLAIN {
             ch_best_fold_info_keyed = SIEVE_SELECT_BEST_CHECKPOINT.out.best_fold_info.map { meta, fold_info ->
                 tuple(meta.id, fold_info)
             }
+
+            ch_main_selection_payload = SIEVE_SELECT_BEST_CHECKPOINT.out.selection_payload
 
             ch_published_best_model = SIEVE_SELECT_BEST_CHECKPOINT.out.best_checkpoint.map { _meta, checkpoint, fold_config, _fold_id, cv_summary ->
                 [checkpoint, fold_config, cv_summary]
@@ -206,6 +210,11 @@ workflow TRAIN_AND_EXPLAIN {
     ch_published_variant_significance = channel.empty()
     ch_null_attributions_npz = channel.value([])
     ch_null_variant_rankings = channel.value([])
+    ch_main_corrected = channel.empty()
+    ch_main_calibrated = channel.empty()
+    ch_main_gene_list_delta = channel.empty()
+    ch_main_gene_list_zattr = channel.empty()
+    ch_main_variant_significance = channel.empty()
 
     ch_created_null = channel.empty()
 
@@ -316,10 +325,13 @@ workflow TRAIN_AND_EXPLAIN {
             tuple(meta.id, npz.exists() ? npz : [])
         }
 
-        ch_bootstrap_input = ch_real_variant_keyed
+        // The bootstrap takes the real rankings with their real-against-null significance
+        // columns, which it passes through to the calibrated file.
+        ch_bootstrap_input = SIEVE_COMPARE_ATTRIBUTIONS_RAW.out.significance_rankings
+            .map { meta, significance_csv -> tuple(meta.id, significance_csv) }
             .join(ch_null_npz_for_bootstrap, by: 0)
-            .map { key, real_variant_rankings, null_npz ->
-                tuple([id: key, run_id: 'bootstrap_calibration', stage: 'null_baseline', level: params.default_train_level], real_variant_rankings, null_npz)
+            .map { key, significance_csv, null_npz ->
+                tuple([id: key, run_id: 'bootstrap_calibration', stage: 'null_baseline', level: params.default_train_level], significance_csv, null_npz)
             }
             .filter { _meta, _rankings, npz -> npz != [] }
 
@@ -390,6 +402,13 @@ workflow TRAIN_AND_EXPLAIN {
         ch_published_gene_list_zattr = SIEVE_GENERATE_GENE_LIST.out.gene_list_zattr.map { _meta, gene_list -> gene_list }
         ch_published_variant_significance = SIEVE_GENERATE_GENE_LIST.out.variant_rankings.map { _meta, variant_csv -> variant_csv }
 
+        // Outputs at default_train_level, with meta.level, for the ablation's cross-level steps
+        ch_main_corrected = SIEVE_CORRECT_CHRX_BIAS.out.corrected
+        ch_main_calibrated = SIEVE_BOOTSTRAP_NULL_CALIBRATION.out.calibrated
+        ch_main_gene_list_delta = SIEVE_GENERATE_GENE_LIST.out.gene_list_delta
+        ch_main_gene_list_zattr = SIEVE_GENERATE_GENE_LIST.out.gene_list_zattr
+        ch_main_variant_significance = SIEVE_GENERATE_GENE_LIST.out.variant_rankings
+
         // Channels for downstream subworkflows
         ch_null_attributions_npz = SIEVE_EXPLAIN_NULL.out.explain_dir.map { _meta, explain_dir ->
             def npz = explain_dir.resolve('attributions.npz')
@@ -419,6 +438,12 @@ workflow TRAIN_AND_EXPLAIN {
     published_variant_significance     = ch_published_variant_significance     // channel: path(variant_significance_rankings.csv)
     null_attributions_npz              = ch_null_attributions_npz              // channel: path(npz) or val([])
     null_variant_rankings              = ch_null_variant_rankings              // channel: path(rankings) or val([])
+    main_selection_payload             = ch_main_selection_payload             // channel: [ val(meta), path(selection payload dir) ] of the best fold or single training
+    main_corrected                     = ch_main_corrected                     // channel: [ val(meta), path(corrected dir) ]
+    main_calibrated                    = ch_main_calibrated                    // channel: [ val(meta), path(calibrated_rankings.csv) ]
+    main_gene_list_delta               = ch_main_gene_list_delta               // channel: [ val(meta), path(gene list) ]
+    main_gene_list_zattr               = ch_main_gene_list_zattr               // channel: [ val(meta), path(gene list) ]
+    main_variant_significance          = ch_main_variant_significance          // channel: [ val(meta), path(variant_significance_rankings.csv) ]
     versions                           = ch_versions                           // channel: path(versions.yml)
     plot_sources                       = ch_plot_sources                        // channel: path(plot_files)
 }

@@ -720,3 +720,17 @@ def imNotification(summaryParams, hookUrl) {
         log.warn(post.getErrorStream().getText())
     }
 }
+
+// Levels of the items reaching a cross-level comparison: every ablation level exactly once.
+// An empty set is allowed, since the comparison then does not run; a partial or duplicated
+// set stops the run instead of producing a comparison over the wrong levels.
+def checkComparisonLevels(items, String step) {
+    if (!items) {
+        return items
+    }
+    def levels = items.collect { item -> item[0].level as String }.sort()
+    if (levels != ['L0', 'L1', 'L2', 'L3']) {
+        error("${step}: expected one input for each of L0, L1, L2 and L3, found ${levels}")
+    }
+    return items
+}

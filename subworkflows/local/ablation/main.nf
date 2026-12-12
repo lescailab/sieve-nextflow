@@ -17,7 +17,7 @@ include { SIEVE_PLOT_ABLATION_COMPARISON as SIEVE_PLOT_ABLATION_COMPARISON_DELTA
 include { SIEVE_PLOT_ABLATION_COMPARISON as SIEVE_PLOT_ABLATION_COMPARISON_ZATTR } from '../../../modules/local/sieve/plot_ablation_comparison/main'
 include { SIEVE_GENERATE_GENE_LIST                                     } from '../../../modules/local/sieve/generate_gene_list/main'
 
-include { effectiveNumPcs } from '../../../lib/sieve_helpers'
+include { effectiveNumPcs; checkComparisonLevels } from '../../../lib/sieve_helpers'
 workflow ABLATION {
 
     take:
@@ -90,7 +90,9 @@ workflow ABLATION {
     // Metrics comparison across levels
     ch_ablation_selection_dirs = SIEVE_TRAIN_SINGLE_ABLATION.out.selection_payload
         .mix(ch_main_payload)
-        .map { _meta, run_dir -> run_dir }
+        .toList()
+        .map { items -> checkComparisonLevels(items, 'SIEVE_ABLATION_COMPARE') }
+        .flatMap { items -> items.collect { _meta, run_dir -> run_dir } }
         .collect()
 
     SIEVE_ABLATION_COMPARE(
@@ -264,6 +266,9 @@ workflow ABLATION {
     // Primary: delta_rank on the bootstrap-calibrated rankings of every level
     ch_ranking_files_delta = SIEVE_BOOTSTRAP_ABL.out.calibrated
         .mix(ch_main_calib)
+        .toList()
+        .map { items -> checkComparisonLevels(items, 'SIEVE_ABLATION_RANKING_COMPARE_DELTA') }
+        .flatMap { items -> items }
         .collectFile { meta, calibrated_rankings ->
             ["${meta.level}_calibrated_variant_rankings.csv", calibrated_rankings]
         }
@@ -275,6 +280,9 @@ workflow ABLATION {
     // Visualisation: z_attribution on the chrX-corrected rankings of every level
     ch_ranking_files_zattr = SIEVE_CORRECT_CHRX_BIAS_ABL.out.corrected
         .mix(ch_main_corr)
+        .toList()
+        .map { items -> checkComparisonLevels(items, 'SIEVE_ABLATION_RANKING_COMPARE_ZATTR') }
+        .flatMap { items -> items }
         .collectFile { meta, corrected_dir ->
             ["${meta.level}_sieve_variant_rankings.csv", corrected_dir.resolve('corrected_variant_rankings.csv')]
         }

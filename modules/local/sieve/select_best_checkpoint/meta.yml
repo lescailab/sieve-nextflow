@@ -53,7 +53,7 @@ output:
           description: Cohort-level metadata map
       - cv_best_fold_selection_payload:
           type: directory
-          description: Selected fold as an ablation run directory (results.yaml with auc and accuracy, config.yaml)
+          description: Selected fold as an ablation run directory (results.yaml with auc, accuracy and loss, config.yaml)
   versions: &1
     - - "${task.process}":
           type: string

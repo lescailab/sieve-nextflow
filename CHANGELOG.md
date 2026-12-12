@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### `Fixed`
 
-- Every published path belongs to one task: main and ablation outputs no longer overwrite each other at the main level, and the variant significance rankings are published per level.
+- Every published path belongs to one task: main and ablation outputs no longer overwrite each other at the main level, an ablation that trains the main level itself publishes it under `ablation/retrained_<level>/`, and the variant significance rankings are published per level.
 
 ## v1.4.1 - 2026-12-06
 

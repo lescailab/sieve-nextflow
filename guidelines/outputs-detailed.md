@@ -156,7 +156,7 @@ gene_list_by_z_attribution.tsv
 variant_significance_rankings.csv
 ```
 
-`ablation_summary.tsv` lists the validation AUC of the real model at each level. At `--default_train_level` the row is the best cross-validation fold of the main analysis, and the other levels are single trainings on that fold's partition. `delta_rank/` compares the bootstrap-calibrated rankings of the levels by delta rank, the primary comparison; `z_attribution/` compares the chrX-corrected rankings by z-attribution, for visualisation. Each holds `ablation_jaccard_matrix.tsv`, `level_specific_variants.tsv` and `ablation_comparison_plot.png`.
+`ablation_summary.tsv` lists the validation AUC, accuracy and loss of the real model at each level. When the ablation takes `--default_train_level` from the main analysis, that row is the best cross-validation fold at its best epoch, and the other levels are single trainings on that fold's partition. When the ablation trains that level itself (see [Annotation levels in the ablation](https://github.com/lescailab/sieve-nextflow/blob/dev/docs/output.md#annotation-levels-in-the-ablation)), its outputs at that level are published under `ablation/retrained_<level>/`. `delta_rank/` compares the bootstrap-calibrated rankings of the levels by delta rank, the primary comparison; `z_attribution/` compares the chrX-corrected rankings by z-attribution, for visualisation. Each holds `ablation_jaccard_matrix.tsv`, `level_specific_variants.tsv` and `ablation_comparison_plot.png`.
 
 ## Epistasis
 

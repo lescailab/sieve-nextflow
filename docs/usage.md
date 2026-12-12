@@ -233,7 +233,7 @@ A `--train_*` value given at launch overrides the file, and the file overrides t
 
 With cross-validation, the null model trains on the same individuals and the same train and validation partition as the selected fold, with permuted labels (`--null_use_best_fold_split true`). Cross-validation reseeds with `--train_seed` before each fold, so the null model starts from the same random state as the selected fold. On CPU, a single training on a fold's partition reproduces that fold exactly. Without cross-validation the null uses a random split set by `--val_split`.
 
-The ablation models, real and null at every level, train on the same partition (`--ablation_use_best_fold_split true`). At `--default_train_level` the ablation uses the selected fold and the main null model instead of training them again. Each ablation model is a separate training seeded with `--train_seed`, so at every level the real and null models differ only in their labels. This needs cross-validation in the same run, with `--cv_folds` above 1 and no `--best_checkpoint`; otherwise, or with `--ablation_use_best_fold_split false`, each ablation model uses a stratified random split set by `--val_split`. Grid-search trainings use their own split.
+The ablation models, real and null at every level, train on the same partition (`--ablation_use_best_fold_split true`). At `--default_train_level` the ablation uses the selected fold and the main null model instead of training them again, provided the main null also trains on the fold's partition (`--null_use_best_fold_split true`). Each ablation model is a separate training seeded with `--train_seed`, so at every level the real and null models differ only in their labels. This needs cross-validation in the same run, with `--cv_folds` above 1 and no `--best_checkpoint`; otherwise, or with `--ablation_use_best_fold_split false`, each ablation model uses a stratified random split set by `--val_split`. Grid-search trainings use their own split.
 
 ## Step selection
 
@@ -312,7 +312,7 @@ Training defaults are configured in `nextflow.config` and exposed in `nextflow_s
 | `--null_bootstrap` | `1000` |
 | `--num_workers` | `0`; `2` with the `gpu` profile |
 
-`--num_workers` sets the DataLoader worker processes of every training step. The workers build the batches while the GPU trains, and the trained model is the same with any number of workers. Each worker is a fork of the training process and holds the dataset in memory, so the memory available to a training task must cover one copy per worker in addition to the main process.
+`--num_workers` sets the DataLoader worker processes of every training step. The workers build the batches while the GPU trains, and the order of the batches does not depend on the number of workers. On CPU the trained weights are then the same with any number of workers; on CUDA, the floating-point accumulation in the chunk aggregation is not guaranteed to be deterministic, so the weights can differ slightly between runs. Each worker is a fork of the training process and holds the dataset in memory, so the memory available to a training task must cover one copy per worker in addition to the main process.
 
 The internal grid-search parameters are:
 

@@ -177,6 +177,7 @@ workflow SIEVE {
     ch_ablation_variant_significance_l2 = channel.empty()
     ch_ablation_variant_significance_l3 = channel.empty()
     ch_published_ablation_summary = channel.empty()
+    ch_ablation_retrained_main_level = channel.empty()
     ch_published_ablation_ranking_delta = channel.empty()
     ch_published_ablation_ranking_zattr = channel.empty()
 
@@ -192,9 +193,14 @@ workflow SIEVE {
 
         // When this run trains the main model and its null, the ablation takes default_train_level
         // from the main analysis (the best CV fold, or the single training when cv_folds <= 1)
-        // instead of training that level again. A supplied checkpoint carries no training
-        // metrics, so the ablation then trains the level itself.
-        def reuseMainLevel = targetNull && !useProvidedBestCheckpoint
+        // instead of training that level again. Reuse requires the main real and null models to
+        // share the partition of the other ablation levels: with cross-validation, all of them
+        // take the best fold's partition; with cv_folds <= 1, all of them draw the same split
+        // from val_split and the seed. A supplied checkpoint carries no training metrics. In the
+        // other cases the ablation trains the level itself.
+        def mainNullUsesFoldSplit = params.null_use_best_fold_split && !useProvidedBestCheckpoint && !runSingleTrainingForMain
+        def partitionsMatch = runSingleTrainingForMain || (ablationUsesFoldSplit && mainNullUsesFoldSplit)
+        def reuseMainLevel = targetNull && !useProvidedBestCheckpoint && partitionsMatch
 
         ABLATION(
             ch_selection_meta,
@@ -220,40 +226,54 @@ workflow SIEVE {
         ch_published_co2 = ch_published_co2.mix(ABLATION.out.published_co2)
 
         // Split per-level channels by meta.level for publishing
-        ch_ablation_training_l0 = ABLATION.out.ablation_training_per_level.filter { meta, _d -> meta.level == 'L0' }.map { _meta, d -> d }
-        ch_ablation_training_l1 = ABLATION.out.ablation_training_per_level.filter { meta, _d -> meta.level == 'L1' }.map { _meta, d -> d }
-        ch_ablation_training_l2 = ABLATION.out.ablation_training_per_level.filter { meta, _d -> meta.level == 'L2' }.map { _meta, d -> d }
-        ch_ablation_training_l3 = ABLATION.out.ablation_training_per_level.filter { meta, _d -> meta.level == 'L3' }.map { _meta, d -> d }
+        // When the ablation trains default_train_level itself while the main branch also runs,
+        // its outputs at that level would land in the main analysis folders. They are published
+        // under ablation/retrained_<level>/ instead.
+        def separateMainLevel = !reuseMainLevel && (needBestCheckpoint || targetNull)
+        def isRetrainedMain = { meta -> separateMainLevel && meta.level == params.default_train_level }
+        ch_ablation_retrained_main_level = channel.empty()
+            .mix(ABLATION.out.ablation_training_per_level.filter { meta, _d -> isRetrainedMain(meta) }.map { _meta, d -> tuple('real_experiments/training', d) })
+            .mix(ABLATION.out.ablation_attributions_per_level.filter { meta, _d -> isRetrainedMain(meta) }.map { _meta, d -> tuple('real_experiments/attributions', d) })
+            .mix(ABLATION.out.null_training_per_level.filter { meta, _d -> isRetrainedMain(meta) }.map { _meta, d -> tuple('null_baselines/training', d) })
+            .mix(ABLATION.out.null_attributions_per_level.filter { meta, _d -> isRetrainedMain(meta) }.map { _meta, d -> tuple('null_baselines/attributions', d) })
+            .mix(ABLATION.out.attribution_comparison_per_level.filter { meta, _s, _d -> isRetrainedMain(meta) }.flatMap { _meta, summary, dir -> [tuple('attribution_comparison', summary), tuple('attribution_comparison', dir)] })
+            .mix(ABLATION.out.attribution_comparison_corrected_per_level.filter { meta, _d -> isRetrainedMain(meta) }.map { _meta, d -> tuple('attribution_comparison', d) })
+            .mix(ABLATION.out.bootstrap_calibration_per_level.filter { meta, _f -> isRetrainedMain(meta) }.map { _meta, f -> tuple('attribution_comparison', f) })
 
-        ch_ablation_attributions_l0 = ABLATION.out.ablation_attributions_per_level.filter { meta, _d -> meta.level == 'L0' }.map { _meta, d -> d }
-        ch_ablation_attributions_l1 = ABLATION.out.ablation_attributions_per_level.filter { meta, _d -> meta.level == 'L1' }.map { _meta, d -> d }
-        ch_ablation_attributions_l2 = ABLATION.out.ablation_attributions_per_level.filter { meta, _d -> meta.level == 'L2' }.map { _meta, d -> d }
-        ch_ablation_attributions_l3 = ABLATION.out.ablation_attributions_per_level.filter { meta, _d -> meta.level == 'L3' }.map { _meta, d -> d }
+        ch_ablation_training_l0 = ABLATION.out.ablation_training_per_level.filter { meta, _d -> meta.level == 'L0' && !isRetrainedMain(meta) }.map { _meta, d -> d }
+        ch_ablation_training_l1 = ABLATION.out.ablation_training_per_level.filter { meta, _d -> meta.level == 'L1' && !isRetrainedMain(meta) }.map { _meta, d -> d }
+        ch_ablation_training_l2 = ABLATION.out.ablation_training_per_level.filter { meta, _d -> meta.level == 'L2' && !isRetrainedMain(meta) }.map { _meta, d -> d }
+        ch_ablation_training_l3 = ABLATION.out.ablation_training_per_level.filter { meta, _d -> meta.level == 'L3' && !isRetrainedMain(meta) }.map { _meta, d -> d }
 
-        ch_ablation_null_training_l0 = ABLATION.out.null_training_per_level.filter { meta, _d -> meta.level == 'L0' }.map { _meta, d -> d }
-        ch_ablation_null_training_l1 = ABLATION.out.null_training_per_level.filter { meta, _d -> meta.level == 'L1' }.map { _meta, d -> d }
-        ch_ablation_null_training_l2 = ABLATION.out.null_training_per_level.filter { meta, _d -> meta.level == 'L2' }.map { _meta, d -> d }
-        ch_ablation_null_training_l3 = ABLATION.out.null_training_per_level.filter { meta, _d -> meta.level == 'L3' }.map { _meta, d -> d }
+        ch_ablation_attributions_l0 = ABLATION.out.ablation_attributions_per_level.filter { meta, _d -> meta.level == 'L0' && !isRetrainedMain(meta) }.map { _meta, d -> d }
+        ch_ablation_attributions_l1 = ABLATION.out.ablation_attributions_per_level.filter { meta, _d -> meta.level == 'L1' && !isRetrainedMain(meta) }.map { _meta, d -> d }
+        ch_ablation_attributions_l2 = ABLATION.out.ablation_attributions_per_level.filter { meta, _d -> meta.level == 'L2' && !isRetrainedMain(meta) }.map { _meta, d -> d }
+        ch_ablation_attributions_l3 = ABLATION.out.ablation_attributions_per_level.filter { meta, _d -> meta.level == 'L3' && !isRetrainedMain(meta) }.map { _meta, d -> d }
 
-        ch_ablation_null_attributions_l0 = ABLATION.out.null_attributions_per_level.filter { meta, _d -> meta.level == 'L0' }.map { _meta, d -> d }
-        ch_ablation_null_attributions_l1 = ABLATION.out.null_attributions_per_level.filter { meta, _d -> meta.level == 'L1' }.map { _meta, d -> d }
-        ch_ablation_null_attributions_l2 = ABLATION.out.null_attributions_per_level.filter { meta, _d -> meta.level == 'L2' }.map { _meta, d -> d }
-        ch_ablation_null_attributions_l3 = ABLATION.out.null_attributions_per_level.filter { meta, _d -> meta.level == 'L3' }.map { _meta, d -> d }
+        ch_ablation_null_training_l0 = ABLATION.out.null_training_per_level.filter { meta, _d -> meta.level == 'L0' && !isRetrainedMain(meta) }.map { _meta, d -> d }
+        ch_ablation_null_training_l1 = ABLATION.out.null_training_per_level.filter { meta, _d -> meta.level == 'L1' && !isRetrainedMain(meta) }.map { _meta, d -> d }
+        ch_ablation_null_training_l2 = ABLATION.out.null_training_per_level.filter { meta, _d -> meta.level == 'L2' && !isRetrainedMain(meta) }.map { _meta, d -> d }
+        ch_ablation_null_training_l3 = ABLATION.out.null_training_per_level.filter { meta, _d -> meta.level == 'L3' && !isRetrainedMain(meta) }.map { _meta, d -> d }
 
-        ch_ablation_comparison_l0 = ABLATION.out.attribution_comparison_per_level.filter { meta, _s, _d -> meta.level == 'L0' }.map { _meta, summary, dir -> [summary, dir] }
-        ch_ablation_comparison_l1 = ABLATION.out.attribution_comparison_per_level.filter { meta, _s, _d -> meta.level == 'L1' }.map { _meta, summary, dir -> [summary, dir] }
-        ch_ablation_comparison_l2 = ABLATION.out.attribution_comparison_per_level.filter { meta, _s, _d -> meta.level == 'L2' }.map { _meta, summary, dir -> [summary, dir] }
-        ch_ablation_comparison_l3 = ABLATION.out.attribution_comparison_per_level.filter { meta, _s, _d -> meta.level == 'L3' }.map { _meta, summary, dir -> [summary, dir] }
+        ch_ablation_null_attributions_l0 = ABLATION.out.null_attributions_per_level.filter { meta, _d -> meta.level == 'L0' && !isRetrainedMain(meta) }.map { _meta, d -> d }
+        ch_ablation_null_attributions_l1 = ABLATION.out.null_attributions_per_level.filter { meta, _d -> meta.level == 'L1' && !isRetrainedMain(meta) }.map { _meta, d -> d }
+        ch_ablation_null_attributions_l2 = ABLATION.out.null_attributions_per_level.filter { meta, _d -> meta.level == 'L2' && !isRetrainedMain(meta) }.map { _meta, d -> d }
+        ch_ablation_null_attributions_l3 = ABLATION.out.null_attributions_per_level.filter { meta, _d -> meta.level == 'L3' && !isRetrainedMain(meta) }.map { _meta, d -> d }
 
-        ch_ablation_comparison_corrected_l0 = ABLATION.out.attribution_comparison_corrected_per_level.filter { meta, _d -> meta.level == 'L0' }.map { _meta, d -> d }
-        ch_ablation_comparison_corrected_l1 = ABLATION.out.attribution_comparison_corrected_per_level.filter { meta, _d -> meta.level == 'L1' }.map { _meta, d -> d }
-        ch_ablation_comparison_corrected_l2 = ABLATION.out.attribution_comparison_corrected_per_level.filter { meta, _d -> meta.level == 'L2' }.map { _meta, d -> d }
-        ch_ablation_comparison_corrected_l3 = ABLATION.out.attribution_comparison_corrected_per_level.filter { meta, _d -> meta.level == 'L3' }.map { _meta, d -> d }
+        ch_ablation_comparison_l0 = ABLATION.out.attribution_comparison_per_level.filter { meta, _s, _d -> meta.level == 'L0' && !isRetrainedMain(meta) }.map { _meta, summary, dir -> [summary, dir] }
+        ch_ablation_comparison_l1 = ABLATION.out.attribution_comparison_per_level.filter { meta, _s, _d -> meta.level == 'L1' && !isRetrainedMain(meta) }.map { _meta, summary, dir -> [summary, dir] }
+        ch_ablation_comparison_l2 = ABLATION.out.attribution_comparison_per_level.filter { meta, _s, _d -> meta.level == 'L2' && !isRetrainedMain(meta) }.map { _meta, summary, dir -> [summary, dir] }
+        ch_ablation_comparison_l3 = ABLATION.out.attribution_comparison_per_level.filter { meta, _s, _d -> meta.level == 'L3' && !isRetrainedMain(meta) }.map { _meta, summary, dir -> [summary, dir] }
 
-        ch_ablation_bootstrap_l0 = ABLATION.out.bootstrap_calibration_per_level.filter { meta, _f -> meta.level == 'L0' }.map { _meta, f -> f }
-        ch_ablation_bootstrap_l1 = ABLATION.out.bootstrap_calibration_per_level.filter { meta, _f -> meta.level == 'L1' }.map { _meta, f -> f }
-        ch_ablation_bootstrap_l2 = ABLATION.out.bootstrap_calibration_per_level.filter { meta, _f -> meta.level == 'L2' }.map { _meta, f -> f }
-        ch_ablation_bootstrap_l3 = ABLATION.out.bootstrap_calibration_per_level.filter { meta, _f -> meta.level == 'L3' }.map { _meta, f -> f }
+        ch_ablation_comparison_corrected_l0 = ABLATION.out.attribution_comparison_corrected_per_level.filter { meta, _d -> meta.level == 'L0' && !isRetrainedMain(meta) }.map { _meta, d -> d }
+        ch_ablation_comparison_corrected_l1 = ABLATION.out.attribution_comparison_corrected_per_level.filter { meta, _d -> meta.level == 'L1' && !isRetrainedMain(meta) }.map { _meta, d -> d }
+        ch_ablation_comparison_corrected_l2 = ABLATION.out.attribution_comparison_corrected_per_level.filter { meta, _d -> meta.level == 'L2' && !isRetrainedMain(meta) }.map { _meta, d -> d }
+        ch_ablation_comparison_corrected_l3 = ABLATION.out.attribution_comparison_corrected_per_level.filter { meta, _d -> meta.level == 'L3' && !isRetrainedMain(meta) }.map { _meta, d -> d }
+
+        ch_ablation_bootstrap_l0 = ABLATION.out.bootstrap_calibration_per_level.filter { meta, _f -> meta.level == 'L0' && !isRetrainedMain(meta) }.map { _meta, f -> f }
+        ch_ablation_bootstrap_l1 = ABLATION.out.bootstrap_calibration_per_level.filter { meta, _f -> meta.level == 'L1' && !isRetrainedMain(meta) }.map { _meta, f -> f }
+        ch_ablation_bootstrap_l2 = ABLATION.out.bootstrap_calibration_per_level.filter { meta, _f -> meta.level == 'L2' && !isRetrainedMain(meta) }.map { _meta, f -> f }
+        ch_ablation_bootstrap_l3 = ABLATION.out.bootstrap_calibration_per_level.filter { meta, _f -> meta.level == 'L3' && !isRetrainedMain(meta) }.map { _meta, f -> f }
 
         ch_ablation_gene_delta_l0 = ABLATION.out.gene_list_delta_per_level.filter { meta, _f -> meta.level == 'L0' }.map { _meta, f -> f }
         ch_ablation_gene_delta_l1 = ABLATION.out.gene_list_delta_per_level.filter { meta, _f -> meta.level == 'L1' }.map { _meta, f -> f }
@@ -391,6 +411,7 @@ workflow SIEVE {
     ablation_variant_significance_l1    = ch_ablation_variant_significance_l1
     ablation_variant_significance_l2    = ch_ablation_variant_significance_l2
     ablation_variant_significance_l3    = ch_ablation_variant_significance_l3
+    ablation_retrained_main_level       = ch_ablation_retrained_main_level
     ablation_comparison_summary         = ch_published_ablation_summary
     ablation_ranking_delta              = ch_published_ablation_ranking_delta
     ablation_ranking_zattr              = ch_published_ablation_ranking_zattr

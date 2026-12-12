@@ -70,10 +70,13 @@ nextflow_pipeline {
 
             assertAll(
                 { assert workflow.success },
-                { assert ablation.size() == 6 },
+                // The main level runs on the fold partition and the other levels on a random split,
+                // so the ablation trains the main level itself instead of reusing it
+                { assert ablation.size() == 8 },
                 { assert ablation.every { new File(it, '.command.sh').text.contains('--val-split') } },
                 { assert ablation.every { !new File(it, '.command.sh').text.contains('--split-file') } },
-                { assert headlineNull.every { new File(it, '.command.sh').text.contains('--split-file best_fold_info.yaml') } }
+                { assert headlineNull.every { new File(it, '.command.sh').text.contains('--split-file best_fold_info.yaml') } },
+                { assert new File("$outputDir/cohort/ablation/retrained_L3/real_experiments/training").exists() }
             )
         }
     }

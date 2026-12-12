@@ -42,6 +42,15 @@ nextflow_process {
                     def summaryRows = new File(process.out.best_checkpoint.get(0).get(4).toString()).readLines()
                     assert summaryRows.size() == 3
                 },
+                // The selection payload carries the selected fold's metrics at its best epoch:
+                // the validation loss comes from entry best_epoch - 1 of training_history.yaml.
+                {
+                    def payload = new File(process.out.selection_payload.get(0).get(1).toString(), 'results.yaml').text
+                    assert payload.contains('auc: 0.64')
+                    assert payload.contains('accuracy: 0.5')
+                    assert payload.contains('loss: 3.2221967776616416')
+                    assert payload.contains('best_epoch: 2')
+                },
                 { assert process.out.versions },
                 // The recorded versions change with every release, so the test checks their shape only
                 {

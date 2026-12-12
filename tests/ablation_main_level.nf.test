@@ -1,3 +1,14 @@
+// Task name -> work directory. nf-test keeps the work directory next to the output directory;
+// each task's name is in its .command.run.
+def taskDirs = { String outputDir ->
+    new File("$outputDir/../work").listFiles().collectMany { it.listFiles() as List }
+        .findAll { new File(it, '.command.run').exists() }
+        .collectEntries { dir ->
+            def name = new File(dir, '.command.run').readLines().find { it.startsWith('### name:') }
+            [(name), dir]
+        }
+}
+
 nextflow_pipeline {
 
     name "Ablation at the cross-validated level uses the main analysis"
@@ -79,6 +90,116 @@ nextflow_pipeline {
                 { assert workflow.success },
                 { assert ['L0', 'L1', 'L2', 'L3'].every { level -> taskNames.any { it.contains(":SIEVE_TRAIN_SINGLE_ABLATION (cohort:ablation_${level}:") } } },
                 { assert ['L0', 'L1', 'L2', 'L3'].every { level -> taskNames.any { it.contains(":SIEVE_TRAIN_SINGLE_NULL_ABLATION (cohort:null_ablation_${level}:") } } }
+            )
+        }
+    }
+
+    test("default_train_level L2: the ablation takes L2 from the main analysis - stub run") {
+
+        config "../conf/test.config"
+        options "-stub-run"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                default_train_level = "L2"
+            }
+        }
+
+        then {
+            def tasks = taskDirs(outputDir)
+            def taskNames = tasks.keySet() as List
+            def summaryTask = tasks.find { name, _dir -> name.contains(':SIEVE_ABLATION_COMPARE (') }.value
+            def out = "$outputDir/cohort"
+            assertAll(
+                { assert workflow.success },
+                { assert !taskNames.any { it.contains(':ABLATION:') && (it.contains('ablation_L2') || it.contains('(cohort:L2)')) } },
+                { assert ['L0', 'L1', 'L3'].every { level -> taskNames.any { it.contains(":SIEVE_TRAIN_SINGLE_ABLATION (cohort:ablation_${level}:") } } },
+                { assert new File(summaryTask, 'cv_best_fold_selection_payload/results.yaml').exists() },
+                { assert new File("$out/real_experiments/L2/training").exists() },
+                { assert new File("$out/attribution_comparison/L2/calibrated_rankings.csv").exists() },
+                { assert !new File("$out/ablation/retrained_L2").exists() }
+            )
+        }
+    }
+
+    test("cv_folds 1: the ablation takes the level from the main single training - stub run") {
+
+        config "../conf/test.config"
+        options "-stub-run"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                cv_folds = 1
+            }
+        }
+
+        then {
+            def tasks = taskDirs(outputDir)
+            def taskNames = tasks.keySet() as List
+            def summaryTask = tasks.find { name, _dir -> name.contains(':SIEVE_ABLATION_COMPARE (') }.value
+            assertAll(
+                { assert workflow.success },
+                { assert !taskNames.any { it.contains(':SIEVE_TRAIN_CV') } },
+                { assert !taskNames.any { it.contains(':ABLATION:') && (it.contains('ablation_L3') || it.contains('(cohort:L3)')) } },
+                { assert new File(summaryTask, 'train_main_selection_payload/results.yaml').exists() },
+                { assert !new File("$outputDir/cohort/ablation/retrained_L3").exists() }
+            )
+        }
+    }
+
+    test("supplied checkpoint: the ablation trains L3 and publishes it apart from the main analysis - stub run") {
+
+        config "../conf/test.config"
+        options "-stub-run"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                best_checkpoint = "${projectDir}/assets/testdata/component_fixtures/cv/cv_output/fold_1/best_model.pt"
+                checkpoint_config = "${projectDir}/assets/testdata/test_model/L3_run/config.yaml"
+            }
+        }
+
+        then {
+            def tasks = taskDirs(outputDir)
+            def taskNames = tasks.keySet() as List
+            def taskDir = { String fragment -> tasks.find { name, _dir -> name.contains(fragment) }?.value }
+            def md5 = { File f -> f.bytes.md5() }
+            def out = "$outputDir/cohort"
+            def mainBootstrap = taskDir(':TRAIN_AND_EXPLAIN:SIEVE_BOOTSTRAP_NULL_CALIBRATION (')
+            def ablationBootstrapL3 = taskDir(':ABLATION:SIEVE_BOOTSTRAP_ABL (cohort:L3)')
+            assertAll(
+                { assert workflow.success },
+                { assert taskNames.any { it.contains(':SIEVE_TRAIN_SINGLE_ABLATION (cohort:ablation_L3:') } },
+                { assert md5(new File("$out/attribution_comparison/L3/calibrated_rankings.csv")) == md5(new File(mainBootstrap, 'calibrated_rankings.csv')) },
+                { assert md5(new File("$out/ablation/retrained_L3/attribution_comparison/calibrated_rankings.csv")) == md5(new File(ablationBootstrapL3, 'calibrated_rankings.csv')) },
+                { assert ['real_experiments/training', 'real_experiments/attributions', 'null_baselines/training', 'null_baselines/attributions'].every { new File("$out/ablation/retrained_L3/$it").list()?.size() > 0 } },
+                { assert ['L0', 'L1', 'L2', 'L3'].every { new File("$out/ablation/variants_significance_rankings/$it/variant_significance_rankings.csv").exists() } }
+            )
+        }
+    }
+
+    test("null_use_best_fold_split false: the ablation trains L3 itself - stub run") {
+
+        config "../conf/test.config"
+        options "-stub-run"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                null_use_best_fold_split = false
+            }
+        }
+
+        then {
+            def taskNames = taskDirs(outputDir).keySet() as List
+            assertAll(
+                { assert workflow.success },
+                { assert taskNames.any { it.contains(':SIEVE_TRAIN_SINGLE_ABLATION (cohort:ablation_L3:') } },
+                { assert taskNames.any { it.contains(':SIEVE_TRAIN_SINGLE_NULL_ABLATION (cohort:null_ablation_L3:') } },
+                { assert new File("$outputDir/cohort/ablation/retrained_L3/attribution_comparison/calibrated_rankings.csv").exists() }
             )
         }
     }

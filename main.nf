@@ -89,6 +89,7 @@ workflow NFCORE_SIEVE {
     ablation_variant_significance_l1 = SIEVE.out.ablation_variant_significance_l1
     ablation_variant_significance_l2 = SIEVE.out.ablation_variant_significance_l2
     ablation_variant_significance_l3 = SIEVE.out.ablation_variant_significance_l3
+    ablation_retrained_main_level    = SIEVE.out.ablation_retrained_main_level
     ablation_comparison_summary      = SIEVE.out.ablation_comparison_summary
     ablation_ranking_delta           = SIEVE.out.ablation_ranking_delta
     ablation_ranking_zattr           = SIEVE.out.ablation_ranking_zattr
@@ -220,6 +221,7 @@ workflow {
     ablation_variant_significance_l1 = NFCORE_SIEVE.out.ablation_variant_significance_l1
     ablation_variant_significance_l2 = NFCORE_SIEVE.out.ablation_variant_significance_l2
     ablation_variant_significance_l3 = NFCORE_SIEVE.out.ablation_variant_significance_l3
+    ablation_retrained_main_level    = NFCORE_SIEVE.out.ablation_retrained_main_level
     ablation_comparison_summary      = NFCORE_SIEVE.out.ablation_comparison_summary
     ablation_ranking_delta           = NFCORE_SIEVE.out.ablation_ranking_delta
     ablation_ranking_zattr           = NFCORE_SIEVE.out.ablation_ranking_zattr
@@ -294,6 +296,7 @@ output {
     ablation_variant_significance_l1 { path "${params.cohort_id}/ablation/variants_significance_rankings/L1" }
     ablation_variant_significance_l2 { path "${params.cohort_id}/ablation/variants_significance_rankings/L2" }
     ablation_variant_significance_l3 { path "${params.cohort_id}/ablation/variants_significance_rankings/L3" }
+    ablation_retrained_main_level    { path { subdir, f -> f >> "${params.cohort_id}/ablation/retrained_${params.default_train_level}/${subdir}/" } }
 
     ablation_comparison_summary      { path "${params.cohort_id}/ablation/comparison_levels" }
     ablation_ranking_delta           { path "${params.cohort_id}/ablation/comparison_levels/delta_rank" }

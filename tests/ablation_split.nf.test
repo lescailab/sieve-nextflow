@@ -5,6 +5,8 @@ nextflow_pipeline {
     tag "pipeline"
     tag "ablation_split"
 
+    // With cross-validation and the null in the run, the ablation takes default_train_level (L3)
+    // from the main analysis, so it trains L0-L2 only: 3 real and 3 null models.
     test("ablation and headline null train on the selected fold's partition - stub run") {
 
         config "../conf/test.config"
@@ -32,7 +34,7 @@ nextflow_pipeline {
 
             assertAll(
                 { assert workflow.success },
-                { assert ablation.size() == 8 },
+                { assert ablation.size() == 6 },
                 { assert headlineNull.size() == 1 },
                 { assert ablation.every { new File(it, '.command.sh').text.contains('--split-file best_fold_info.yaml') } },
                 { assert ablation.every { !new File(it, '.command.sh').text.contains('--val-split') } },
@@ -68,10 +70,13 @@ nextflow_pipeline {
 
             assertAll(
                 { assert workflow.success },
+                // The main level runs on the fold partition and the other levels on a random split,
+                // so the ablation trains the main level itself instead of reusing it
                 { assert ablation.size() == 8 },
                 { assert ablation.every { new File(it, '.command.sh').text.contains('--val-split') } },
                 { assert ablation.every { !new File(it, '.command.sh').text.contains('--split-file') } },
-                { assert headlineNull.every { new File(it, '.command.sh').text.contains('--split-file best_fold_info.yaml') } }
+                { assert headlineNull.every { new File(it, '.command.sh').text.contains('--split-file best_fold_info.yaml') } },
+                { assert new File("$outputDir/cohort/ablation/retrained_L3/real_experiments/training").exists() }
             )
         }
     }
@@ -123,7 +128,8 @@ nextflow_pipeline {
             assertAll(
                 { assert workflow.success },
                 // Partition: the nine single trainings stage the file written by SIEVE_SELECT_BEST_CHECKPOINT.
-                { assert singleTrainings.size() == 9 },
+                // L0-L2 real and null ablation models plus the headline null: L3 comes from the CV
+                { assert singleTrainings.size() == 7 },
                 { assert selection.size() == 1 },
                 { assert singleTrainings.every { script(it).contains('--split-file best_fold_info.yaml') && !script(it).contains('--val-split') } },
                 { assert singleTrainings.collect { new File(it, 'best_fold_info.yaml').bytes.md5() }.unique() == [new File(selection[0], 'best_fold_info.yaml').bytes.md5()] },
@@ -131,11 +137,11 @@ nextflow_pipeline {
                 { assert singleTrainings.every { new File(it, 'config.yaml').text.contains('seed: 137') } },
                 // Null: created once, from the PC table, and read by all five null trainings.
                 { assert nullCreation.size() == 1 },
-                { assert nullTrainings.size() == 5 },
+                { assert nullTrainings.size() == 4 },
                 { assert nullTrainings.collect { staged(it, 'preprocessed_NULL.pt') }.unique() == [new File(nullCreation[0], 'preprocessed_NULL.pt').canonicalPath] },
                 { assert script(nullCreation[0]).contains('--stratify-pc-map pc_map.tsv --stratify-num-pcs 3') },
                 // PC table: one source for CV, single trainings, explanations and null creation, with the run's PC count.
-                { assert cvTrainings.size() == 1 && explanations.size() >= 10 },
+                { assert cvTrainings.size() == 1 && explanations.size() >= 8 },
                 { assert pcConsumers.collect { staged(it, 'pc_map.tsv') }.unique() == [new File("${projectDir}/assets/testdata/pc_map.tsv").canonicalPath] },
                 { assert (singleTrainings + explanations).every { script(it).contains('--pc-map pc_map.tsv --num-pcs 3') } },
                 // No raw-data stage runs.

@@ -19,7 +19,15 @@ workflow TEST_ABLATION {
         ch_best_params_map_keyed,
         ch_null_preprocessed_keyed,
         ch_pc_map_keyed,
-        ch_split_keyed
+        ch_split_keyed,
+        // No main analysis in this harness: the ablation trains every level itself
+        false,
+        channel.empty(),
+        channel.empty(),
+        channel.empty(),
+        channel.empty(),
+        channel.empty(),
+        channel.empty()
     )
 
     emit:

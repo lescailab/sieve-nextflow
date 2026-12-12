@@ -1,0 +1,68 @@
+def componentFixtures = new File("assets/testdata/component_fixtures").canonicalPath
+
+// The fixtures put the same 50 variants at the top of every level by delta_rank, and a
+// different 50 at each level by z_attribution and by mean_attribution. The top-50 Jaccard
+// index is therefore 1 between every pair of levels by delta_rank, and 0 by z_attribution.
+def top50Jaccard = { String tsvPath ->
+    def lines = new File(tsvPath).readLines()
+    def header = lines[0].split('\t') as List
+    lines.drop(1).collect { line -> [header, line.split('\t') as List].transpose().collectEntries() }
+        .findAll { row -> row.top_k == '50' }
+}
+
+nextflow_process {
+
+    name "Test Process SIEVE_ABLATION_RANKING_COMPARE"
+    script "../modules/local/sieve/ablation_ranking_compare/main.nf"
+    process "SIEVE_ABLATION_RANKING_COMPARE"
+    tag "components"
+    tag "ablation_ranking_compare"
+
+    test("calibrated rankings compared by delta_rank") {
+
+        config "./component_ranking_delta_rank.config"
+
+        when {
+            process {
+                """
+                input[0] = [ id: 'cohort' ]
+                input[1] = ['L0', 'L1', 'L2', 'L3'].collect { level -> file("${componentFixtures}/ranking/calibrated/\${level}_calibrated_variant_rankings.csv", checkIfExists: true) }
+                """
+            }
+        }
+
+        then {
+            def rows = top50Jaccard(process.out.ranking_comparison.get(0).get(1).toString())
+            assertAll(
+                { assert process.success },
+                { assert rows.size() == 6 },
+                { assert rows.collectMany { [it.level_a, it.level_b] }.unique().sort() == ['L0', 'L1', 'L2', 'L3'] },
+                { assert rows.every { it.jaccard as Double == 1.0d } }
+            )
+        }
+    }
+
+    test("chrX-corrected rankings compared by z_attribution") {
+
+        config "./component_ranking_z_attribution.config"
+
+        when {
+            process {
+                """
+                input[0] = [ id: 'cohort' ]
+                input[1] = ['L0', 'L1', 'L2', 'L3'].collect { level -> file("${componentFixtures}/ranking/corrected/\${level}_sieve_variant_rankings.csv", checkIfExists: true) }
+                """
+            }
+        }
+
+        then {
+            def rows = top50Jaccard(process.out.ranking_comparison.get(0).get(1).toString())
+            assertAll(
+                { assert process.success },
+                { assert rows.size() == 6 },
+                { assert rows.collectMany { [it.level_a, it.level_b] }.unique().sort() == ['L0', 'L1', 'L2', 'L3'] },
+                { assert rows.every { it.jaccard as Double == 0.0d } }
+            )
+        }
+    }
+}

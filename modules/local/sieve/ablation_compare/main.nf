@@ -3,7 +3,7 @@ process SIEVE_ABLATION_COMPARE {
     label 'process_low'
 
     conda "${moduleDir}/environment.yml"
-    container "${(workflow.containerEngine in ['singularity', 'apptainer']) && !task.ext.singularity_pull_docker_container ? 'oras://ghcr.io/lescailab/sieve-container:561af3498b909967' : 'ghcr.io/lescailab/sieve-container:f7359bcae5deb8fc'}"
+    container "${(workflow.containerEngine in ['singularity', 'apptainer']) && !task.ext.singularity_pull_docker_container ? 'oras://ghcr.io/lescailab/sieve-container:4e5ee912a61cbf6c' : 'ghcr.io/lescailab/sieve-container:1e0bcf9c7cb1e7c8'}"
 
     input:
     val meta
@@ -17,9 +17,12 @@ process SIEVE_ABLATION_COMPARE {
 
     script:
     def args = task.ext.args ?: ''
+    // Each run directory is named explicitly: the level is then read from its config.yaml,
+    // so a directory whose name carries no level (the main analysis's best fold) is kept.
+    def runDirArgs = (run_dirs instanceof List ? run_dirs : [run_dirs]).collect { run_dir -> "--run-dir ${run_dir}" }.join(' ')
     """
     sieve-ablation-compare \\
-        --results-dir . \\
+        ${runDirArgs} \\
         --out-summary-tsv ablation_summary.tsv \\
         --out-summary-yaml ablation_summary.yaml \\
         ${args}

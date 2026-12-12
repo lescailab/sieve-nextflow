@@ -2,7 +2,7 @@
 
 !!! note "Releases"
 
-    Run a tagged release, for example `-r 1.4.1`, for reproducible results. The `dev` branch carries development changes, and its parameters, output paths and defaults can change between commits. See [Reproducibility](reproducibility.md).
+    Run a tagged release, for example `-r 1.4.2`, for reproducible results. The `dev` branch carries development changes, and its parameters, output paths and defaults can change between commits. See [Reproducibility](reproducibility.md).
 
 This site documents the Nextflow pipeline that orchestrates SIEVE. The scientific method, the model, the encoding, the explainability procedures and the command-line tools live in [`lescailab/sieve-project`](https://github.com/lescailab/sieve-project), documented at [SIEVE Documentation](https://lescailab.github.io/sieve-project). This repository wraps those tools in a reproducible workflow: it manages inputs, provisions containers, schedules the steps in dependency order, handles resource allocation and retries, and publishes results in a fixed layout. Read the framework documentation to understand what each step computes. Read this site to understand how to run the steps together.
 

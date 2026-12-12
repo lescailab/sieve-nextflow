@@ -41,7 +41,63 @@ nextflow_process {
                     assert summaryYaml.contains("best_level: L3")
                 },
                 { assert process.out.versions },
-                { assert snapshot(process.out.versions).match("versions") }
+                // The recorded versions change with every release, so the test checks their shape only
+                {
+                    def versionsText = new File(process.out.versions.get(0).toString()).text
+                    assert versionsText.contains("SIEVE_ABLATION_COMPARE")
+                    assert versionsText =~ /(?m)^\s+\w+: "?[^"\s]+"?\s*$/
+                }
+            )
+        }
+    }
+
+    test("selected cross-validation fold as the L3 run") {
+
+        setup {
+            run("SIEVE_SELECT_BEST_CHECKPOINT") {
+                script "../modules/local/sieve/select_best_checkpoint/main.nf"
+                process {
+                    """
+                    input[0] = [
+                        [ id: 'cohort' ],
+                        file('${componentFixtures}/cv/cv_output', checkIfExists: true),
+                        file('${componentFixtures}/cv/cv_results.yaml', checkIfExists: true)
+                    ]
+                    """
+                }
+            }
+        }
+
+        when {
+            params {
+                outdir = "$outputDir"
+            }
+            process {
+                """
+                input[0] = [ id: 'cohort' ]
+                input[1] = SIEVE_SELECT_BEST_CHECKPOINT.out.selection_payload.map { _meta, payload -> [
+                    file('${componentFixtures}/ablation/ablation_L0_selection_payload', checkIfExists: true),
+                    file('${componentFixtures}/ablation/ablation_L1_selection_payload', checkIfExists: true),
+                    file('${componentFixtures}/ablation/ablation_L2_selection_payload', checkIfExists: true),
+                    payload
+                ] }
+                """
+            }
+        }
+
+        then {
+            def lines = new File(process.out.ablation_summary.get(0).get(1).toString()).readLines()
+            def header = lines[0].split('\t') as List
+            def rows = lines.drop(1).collect { line -> [header, line.split('\t', -1) as List].transpose().collectEntries() }
+            def l3 = rows.find { it.level == 'L3' }
+            assertAll(
+                { assert process.success },
+                { assert rows*.level.sort() == ['L0', 'L1', 'L2', 'L3'] },
+                // The selected fold is fold_0 of the fixtures: best epoch 2
+                { assert l3.run_id == 'cv_best_fold_selection_payload' },
+                { assert l3.auc as Double == 0.64d },
+                { assert l3.accuracy as Double == 0.5d },
+                { assert l3.loss as Double == 3.2221967776616416d }
             )
         }
     }

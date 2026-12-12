@@ -29,7 +29,7 @@ The plugin validates parameters against `nextflow_schema.json` and renders the h
 Local SIEVE modules define both:
 
 - `conda "${moduleDir}/environment.yml"`
-- a container image pinned as `ghcr.io/lescailab/sieve-container:f7359bcae5deb8fc`
+- a container image pinned as `ghcr.io/lescailab/sieve-container:1e0bcf9c7cb1e7c8`
 
 Use one of the software profiles:
 
@@ -55,7 +55,7 @@ For GPU container runs:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r 1.4.1 \
+  -r 1.4.2 \
   -profile docker,gpu \
   --vcf /path/to/data.vcf.gz \
   --phenotypes /path/to/phenotypes.tsv \
@@ -67,7 +67,7 @@ For CPU trials:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r 1.4.1 \
+  -r 1.4.2 \
   -profile docker \
   --vcf /path/to/data.vcf.gz \
   --phenotypes /path/to/phenotypes.tsv \

@@ -3,6 +3,23 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.4.2
+
+### `Changed`
+
+- SIEVE 1.4.2 container: cross-validation reseeds before each fold. On CPU, a single training on a fold's split reproduces that fold exactly.
+- At `default_train_level` the ablation uses the main analysis (best cross-validation fold, its null model, comparison and bootstrap) instead of training the level again.
+- The cross-level ranking comparison uses delta rank on the bootstrap-calibrated rankings, published in `ablation/comparison_levels/delta_rank/`; the z-attribution comparison moves to `ablation/comparison_levels/z_attribution/`.
+- Bootstrap calibration reads the real-against-null comparison output, so the calibrated rankings carry its significance columns.
+
+### `Added`
+
+- `--num_workers`: DataLoader workers for every training step; the `gpu` profile sets 2.
+
+### `Fixed`
+
+- Every published path belongs to one task: main and ablation outputs no longer overwrite each other at the main level, and the variant significance rankings are published per level.
+
 ## v1.4.1 - 2026-12-06
 
 ### `Changed`

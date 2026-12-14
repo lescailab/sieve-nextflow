@@ -839,9 +839,9 @@
 <p>The pipeline can run with containers, Conda/Mamba environments, or software already available on the execution host. Containers are the most reproducible route for normal users.</p>
 <h2 id="required-runtime">Required runtime<a class="headerlink" href="#required-runtime" title="Permanent link">&para;</a></h2>
 <p>The pipeline manifest declares:</p>
-<div class="highlight"><pre><span></span><code>nextflowVersion = !&gt;=25.04.0
+<div class="highlight"><pre><span></span><code>nextflowVersion = !&gt;=25.10.0
 </code></pre></div>
-<p>Install a compatible Nextflow release before running the pipeline. The verified local smoke test used Nextflow 25.10.3.</p>
+<p>Install a compatible Nextflow release before running the pipeline. The pipeline is tested on Nextflow 25.10.0 and on the latest Nextflow release.</p>
 <h2 id="nextflow-plugin">Nextflow plugin<a class="headerlink" href="#nextflow-plugin" title="Permanent link">&para;</a></h2>
 <p><code>nextflow.config</code> enables:</p>
 <div class="highlight"><pre><span></span><code><span class="n">plugins</span><span class="w"> </span><span class="o">{</span>

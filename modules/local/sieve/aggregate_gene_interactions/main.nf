@@ -14,8 +14,6 @@ process SIEVE_AGGREGATE_GENE_INTERACTIONS {
     tuple val(meta), path('gene_interactions_output'), path('gene_pair_interactions.csv'), emit: gene_interactions
     tuple val(meta), path('gene_interaction_network_edges.csv'), path('gene_interaction_network_nodes.csv'), emit: network
     path "versions.yml", emit: versions, topic: 'versions'
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def args = task.ext.args ?: ''

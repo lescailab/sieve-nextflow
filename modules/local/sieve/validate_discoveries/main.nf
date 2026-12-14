@@ -11,8 +11,6 @@ process SIEVE_VALIDATE_DISCOVERIES {
     output:
     tuple val(meta), path('validation_report.yaml'), path('validation_output'), emit: validation
     path "versions.yml", emit: versions, topic: 'versions'
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def args = task.ext.args ?: ''

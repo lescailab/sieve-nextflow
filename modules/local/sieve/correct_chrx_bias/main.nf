@@ -12,8 +12,6 @@ process SIEVE_CORRECT_CHRX_BIAS {
     tuple val(meta), path('corrected'), emit: corrected
     path "versions.yml", emit: versions, topic: 'versions'
 
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def args = task.ext.args ?: ''

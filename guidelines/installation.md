@@ -7,10 +7,10 @@ The pipeline can run with containers, Conda/Mamba environments, or software alre
 The pipeline manifest declares:
 
 ```text
-nextflowVersion = !>=25.04.0
+nextflowVersion = !>=25.10.0
 ```
 
-Install a compatible Nextflow release before running the pipeline. The verified local smoke test used Nextflow 25.10.3.
+Install a compatible Nextflow release before running the pipeline. The pipeline is tested on Nextflow 25.10.0 and on the latest Nextflow release.
 
 ## Nextflow plugin
 

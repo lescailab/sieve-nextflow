@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### `Changed`
 
+- Requires Nextflow 25.10.0 or later, and runs on the latest Nextflow release (26.10).
 - Results are published per annotation level: `ablation/<level>/`, `training_histories/<level>/`, `raw_attributions/<level>/` and `co2_consumption/<level>/`, with the main analysis as level `default_train_level`. The folders `real_experiments/`, `null_baselines/`, `attribution_comparison/`, `discovery/` and `co2/` are no longer written.
 
 ### `Added`

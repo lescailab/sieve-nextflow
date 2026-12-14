@@ -14,8 +14,6 @@ process SIEVE_BOOTSTRAP_NULL_CALIBRATION {
     tuple val(meta), path('bootstrap_gene_stats.csv'), optional: true, emit: gene_stats
     path "versions.yml", emit: versions, topic: 'versions'
 
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def args    = task.ext.args ?: ''
@@ -48,7 +46,7 @@ EOF_CAL
 
     cat <<'EOF_SUM' > bootstrap_summary.yaml
 n_bootstrap: ${params.null_bootstrap ?: 1000}
-top_k_thresholds: [${(params.bootstrap_top_k ?: '50,100,200,500,1000').toString().split(',').collect { it.trim() }.join(', ')}]
+top_k_thresholds: [${(params.bootstrap_top_k ?: '50,100,200,500,1000').toString().split(',').collect { value -> value.trim() }.join(', ')}]
 EOF_SUM
 
     cat <<'EOF_GENE_STATS' > bootstrap_gene_stats.csv

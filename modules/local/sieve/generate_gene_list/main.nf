@@ -14,8 +14,6 @@ process SIEVE_GENERATE_GENE_LIST {
     tuple val(meta), path('variant_significance_rankings.csv'), emit: variant_rankings
     path "versions.yml", emit: versions, topic: 'versions'
 
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def args = task.ext.args ?: ''

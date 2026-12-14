@@ -14,8 +14,6 @@ process SIEVE_PC_TABLE {
     tuple val(meta), path('*_pc_map.tsv'), emit: pc_map
     path "versions.yml", emit: versions, topic: 'versions'
 
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def prefix = task.ext.prefix ?: "${meta.id}"

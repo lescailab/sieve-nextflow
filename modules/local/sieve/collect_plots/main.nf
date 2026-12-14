@@ -12,8 +12,6 @@ process SIEVE_COLLECT_PLOTS {
     output:
     tuple val(meta), path('plots'), path('plots_manifest.tsv'), emit: plot_bundle
     path "versions.yml", emit: versions, topic: 'versions'
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def plotSources = plot_sources instanceof List ? plot_sources : [plot_sources]

@@ -13,8 +13,6 @@ process SIEVE_AUDIT_COOCCURRENCE {
     tuple val(meta), path('cooccurrence_per_pair.csv'),    emit: cooccurrence_pairs
     tuple val(meta), path('cooccurrence_by_maf_bin.csv'),  emit: cooccurrence_summary
     path "versions.yml", emit: versions, topic: 'versions'
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def args = task.ext.args ?: ''

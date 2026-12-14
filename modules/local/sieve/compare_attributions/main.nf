@@ -12,8 +12,6 @@ process SIEVE_COMPARE_ATTRIBUTIONS {
     tuple val(meta), path('comparison_summary.yaml'), path('comparison_output'), emit: comparison
     tuple val(meta), path('comparison_output/variant_rankings_with_significance.csv'), optional: true, emit: significance_rankings
     path "versions.yml", emit: versions, topic: 'versions'
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def args = task.ext.args ?: ''

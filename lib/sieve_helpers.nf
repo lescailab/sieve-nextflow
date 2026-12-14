@@ -156,7 +156,7 @@ def validateSieveArguments(
         def foldsInt
         try {
             foldsInt = cvFolds as Integer
-        } catch (Exception ignored) {
+        } catch (Exception _ignored) {
             fail.call("Parameter --cv_folds must be an integer, got: ${cvFolds}")
             return
         }
@@ -773,7 +773,8 @@ def crc32c(java.nio.file.Path file) {
 }
 
 // Producing task of a work-directory path: the nearest parent holding .command.run, up to the
-// work directory. Its process name, from the '### name:' line without the task tag, and its
+// work directory. Its process name, from the '### name:' line without quotes (single before
+// Nextflow 26.10, double from it) and task tag, and its
 // two-level work directory name (the task hash). Paths outside a task directory give '-'.
 def taskOrigin(java.nio.file.Path dir, java.nio.file.Path workDir) {
     if (dir == null || dir == workDir || dir.nameCount == 0) {
@@ -784,7 +785,7 @@ def taskOrigin(java.nio.file.Path dir, java.nio.file.Path workDir) {
         return taskOrigin(dir.parent, workDir)
     }
     def nameLine = commandRun.readLines().find { line -> line.startsWith('### name:') }
-    def process = nameLine ? nameLine.substring('### name:'.length()).trim().replaceAll(/^'|'$/, '').replaceAll(/ \(.*\)$/, '') : '-'
+    def process = nameLine ? nameLine.substring('### name:'.length()).trim().replaceAll(/^["']|["']$/, '').replaceAll(/ \(.*\)$/, '') : '-'
     return [process: process, hash: "${dir.parent.fileName}/${dir.fileName}".toString()]
 }
 

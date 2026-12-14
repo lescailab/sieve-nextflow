@@ -13,8 +13,6 @@ process SIEVE_SELECT_BEST_CHECKPOINT {
     tuple val(meta), path('best_fold_info.yaml'), emit: best_fold_info
     tuple val(meta), path('cv_best_fold_selection_payload'), emit: selection_payload
     path "versions.yml", emit: versions, topic: 'versions'
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     """

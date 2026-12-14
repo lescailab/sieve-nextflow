@@ -12,8 +12,6 @@ process SIEVE_PREPROCESS {
     output:
     tuple val(meta), path('preprocessed.pt'), emit: preprocessed
     path "versions.yml", emit: versions, topic: 'versions'
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def args = task.ext.args ?: ''

@@ -594,32 +594,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#real-experiments" class="md-nav__link">
+  <a href="#models-comparisons-and-gene-lists-per-level" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Real experiments
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#null-baselines" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Null baselines
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#attribution-comparison" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Attribution comparison
+        Models, comparisons and gene lists per level
       
     </span>
   </a>
@@ -638,10 +616,43 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#ablation" class="md-nav__link">
+  <a href="#training-histories" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Ablation
+        Training histories
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#raw-attributions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Raw attributions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#co2-consumption" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CO2 consumption
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ablation-comparison-across-levels" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ablation comparison across levels
       
     </span>
   </a>
@@ -819,32 +830,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#real-experiments" class="md-nav__link">
+  <a href="#models-comparisons-and-gene-lists-per-level" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Real experiments
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#null-baselines" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Null baselines
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#attribution-comparison" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Attribution comparison
+        Models, comparisons and gene lists per level
       
     </span>
   </a>
@@ -863,10 +852,43 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#ablation" class="md-nav__link">
+  <a href="#training-histories" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Ablation
+        Training histories
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#raw-attributions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Raw attributions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#co2-consumption" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CO2 consumption
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ablation-comparison-across-levels" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ablation comparison across levels
       
     </span>
   </a>
@@ -933,64 +955,46 @@
 <div class="highlight"><pre><span></span><code>&lt;outdir&gt;/
 ├── &lt;cohort_id&gt;/
 │   ├── data/
-│   ├── real_experiments/
-│   ├── null_baselines/
-│   ├── attribution_comparison/
-│   ├── discovery/
 │   ├── ablation/
+│   │   ├── L0/ ... L3/
+│   │   ├── retrained_&lt;level&gt;/
+│   │   └── comparison_levels/
+│   ├── training_histories/&lt;level&gt;/
+│   ├── raw_attributions/&lt;level&gt;/
+│   ├── co2_consumption/&lt;level&gt;/
 │   ├── epistasis/
 │   └── validation/
 └── pipeline_info/
 </code></pre></div>
+<p><code>&lt;level&gt;</code> is an annotation level, L0 to L3. The main analysis is published as level <code>--default_train_level</code> (L3 by default): its real model is the best cross-validation fold, or the single training when <code>--cv_folds 1</code>, and its null model is the headline null.</p>
 <h2 id="data">Data<a class="headerlink" href="#data" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>&lt;cohort_id&gt;/data/sample_sex.tsv
 &lt;cohort_id&gt;/data/preprocessed.pt
+&lt;cohort_id&gt;/data/&lt;cohort_id&gt;_pc_map.tsv
+&lt;cohort_id&gt;/data/pca/
+&lt;cohort_id&gt;/data/null_dataset/
 </code></pre></div>
 <p><code>sample_sex.tsv</code> is the effective sex map. It may be inferred or copied from <code>--sex_map</code>.</p>
-<p><code>preprocessed.pt</code> is the SIEVE-ready tensor dataset. It may be generated from raw inputs or copied from <code>--preprocessed_data</code>.</p>
-<h2 id="real-experiments">Real experiments<a class="headerlink" href="#real-experiments" title="Permanent link">&para;</a></h2>
-<p>Primary L3 outputs:</p>
-<div class="highlight"><pre><span></span><code>&lt;cohort_id&gt;/real_experiments/L3/cross_fold/cv_output/fold_*/
-&lt;cohort_id&gt;/real_experiments/L3/training/best_checkpoint.pt
-&lt;cohort_id&gt;/real_experiments/L3/training/best_fold_config.yaml
-&lt;cohort_id&gt;/real_experiments/L3/training/cv_folds_summary.tsv
-&lt;cohort_id&gt;/real_experiments/L3/attributions/explain_output/
-</code></pre></div>
-<p>Ablation real-training outputs are also published under:</p>
-<div class="highlight"><pre><span></span><code>&lt;cohort_id&gt;/real_experiments/L0/
-&lt;cohort_id&gt;/real_experiments/L1/
-&lt;cohort_id&gt;/real_experiments/L2/
-&lt;cohort_id&gt;/real_experiments/L3/
-</code></pre></div>
-<p>Inside attribution directories, key files include:</p>
-<div class="highlight"><pre><span></span><code>sieve_variant_rankings.csv
-sieve_gene_rankings.csv
-sieve_interactions.csv
-attributions.npz
-</code></pre></div>
-<h2 id="null-baselines">Null baselines<a class="headerlink" href="#null-baselines" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code>&lt;cohort_id&gt;/null_baselines/L*/training/
-&lt;cohort_id&gt;/null_baselines/L*/attributions/explain_output/
-</code></pre></div>
-<p>For the primary L3 null branch, training can include:</p>
-<div class="highlight"><pre><span></span><code>preprocessed_NULL.pt
-best_model.pt
-config.yaml
-results.yaml
-training_history.yaml
-</code></pre></div>
-<p>Per-level ablation null branches publish selection-payload directories containing:</p>
-<div class="highlight"><pre><span></span><code>best_model.pt
-config.yaml
-results.yaml
-</code></pre></div>
-<h2 id="attribution-comparison">Attribution comparison<a class="headerlink" href="#attribution-comparison" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code>&lt;cohort_id&gt;/attribution_comparison/L*/
-├── comparison_summary.yaml
+<p><code>preprocessed.pt</code> is the SIEVE-ready tensor dataset generated from raw inputs. A tensor supplied with <code>--preprocessed_data</code> is an input and is not copied to the results.</p>
+<p>The PC table and <code>pca/</code> (PLINK2 eigenvalues and eigenvectors) are published when the PC-adjusted design computes them. <code>null_dataset/</code> holds the null tensor <code>preprocessed_NULL.pt</code> and its creation log, or the design check of a null supplied with <code>--null_data</code>.</p>
+<h2 id="models-comparisons-and-gene-lists-per-level">Models, comparisons and gene lists per level<a class="headerlink" href="#models-comparisons-and-gene-lists-per-level" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>&lt;cohort_id&gt;/ablation/&lt;level&gt;/
 ├── calibrated_rankings.csv
-├── comparison_output/
-└── corrected/
+├── bootstrap_gene_stats.csv
+├── bootstrap_summary.yaml
+├── real/
+├── null/
+├── comparison/
+│   ├── comparison_summary.yaml
+│   ├── comparison_output/
+│   └── corrected/
+└── gene_lists/
+    ├── gene_list_by_delta_rank.tsv
+    ├── gene_list_by_z_attribution.tsv
+    └── variant_significance_rankings.csv
 </code></pre></div>
+<p><code>real/</code> and <code>null/</code> hold <code>config.yaml</code> and <code>best_model.pt</code>, with <code>results.yaml</code> for a single training. At the main level after cross-validation, <code>real/</code> holds the selected fold's model and configuration, its <code>fold_info.yaml</code> (the partition) and <code>cv_folds_summary.tsv</code>.</p>
+<p><code>calibrated_rankings.csv</code>, <code>bootstrap_gene_stats.csv</code> and <code>bootstrap_summary.yaml</code> come from the same bootstrap calibration task, which compares the real attributions with bootstrap resamples of the null attributions.</p>
 <p>Important files:</p>
 <table>
 <thead>
@@ -1001,44 +1005,47 @@ results.yaml
 </thead>
 <tbody>
 <tr>
-<td><code>comparison_summary.yaml</code></td>
+<td><code>calibrated_rankings.csv</code></td>
+<td>Bootstrap-calibrated variant ranking, with the real-against-null significance columns.</td>
+</tr>
+<tr>
+<td><code>bootstrap_gene_stats.csv</code></td>
+<td>Gene-level statistics of the bootstrap calibration.</td>
+</tr>
+<tr>
+<td><code>bootstrap_summary.yaml</code></td>
+<td>Top-k overlap and Kolmogorov-Smirnov summary of the bootstrap calibration.</td>
+</tr>
+<tr>
+<td><code>comparison/comparison_summary.yaml</code></td>
 <td>Summary emitted by real-vs-null attribution comparison.</td>
 </tr>
 <tr>
-<td><code>comparison_output/variant_rankings_with_significance.csv</code></td>
+<td><code>comparison/comparison_output/variant_rankings_with_significance.csv</code></td>
 <td>Variant ranking table with significance fields when produced.</td>
 </tr>
 <tr>
-<td><code>comparison_output/significant_variants.csv</code></td>
+<td><code>comparison/comparison_output/significant_variants.csv</code></td>
 <td>Significant variant subset when produced.</td>
 </tr>
 <tr>
-<td><code>calibrated_rankings.csv</code></td>
-<td>Bootstrap-calibrated ranking table.</td>
-</tr>
-<tr>
-<td><code>corrected/corrected_variant_rankings.csv</code></td>
+<td><code>comparison/corrected/corrected_variant_rankings.csv</code></td>
 <td>Variant rankings after chrX-bias correction.</td>
 </tr>
 <tr>
-<td><code>corrected/corrected_gene_rankings.csv</code></td>
+<td><code>comparison/corrected/corrected_gene_rankings.csv</code></td>
 <td>Gene-level corrected rankings.</td>
 </tr>
 <tr>
-<td><code>corrected/correction_report.yaml</code></td>
+<td><code>comparison/corrected/correction_report.yaml</code></td>
 <td>Correction summary.</td>
 </tr>
 </tbody>
 </table>
 <h2 id="discovery">Discovery<a class="headerlink" href="#discovery" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code>&lt;cohort_id&gt;/discovery/
-├── gene_list_by_delta_rank.tsv
-├── gene_list_by_z_attribution.tsv
-└── variant_significance_rankings.csv
-</code></pre></div>
-<p><code>gene_list_by_delta_rank.tsv</code> is the primary gene result. Delta-rank is derived from bootstrap-resampled null attributions by <code>SIEVE_BOOTSTRAP_NULL_CALIBRATION</code>; it is scale-free and stable across annotation levels.</p>
+<p><code>&lt;cohort_id&gt;/ablation/&lt;default_train_level&gt;/gene_lists/gene_list_by_delta_rank.tsv</code> (<code>ablation/L3/gene_lists/</code> with the default level) is the primary discovery result. Delta-rank is derived from bootstrap-resampled null attributions by <code>SIEVE_BOOTSTRAP_NULL_CALIBRATION</code>; it is scale-free and stable across annotation levels.</p>
 <p><code>gene_list_by_z_attribution.tsv</code> is a secondary diagnostic. Its z-score is computed per chromosome, which flattens genome-wide signal, and it is retained for Manhattan-plot visualisation and continuity with earlier runs.</p>
-<p><code>variant_significance_rankings.csv</code> carries the variant-level equivalent.</p>
+<p><code>variant_significance_rankings.csv</code> in the same folder is its variant-level counterpart.</p>
 <table>
 <thead>
 <tr>
@@ -1070,13 +1077,33 @@ results.yaml
 </tr>
 </tbody>
 </table>
-<h2 id="ablation">Ablation<a class="headerlink" href="#ablation" title="Permanent link">&para;</a></h2>
+<h2 id="training-histories">Training histories<a class="headerlink" href="#training-histories" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>&lt;cohort_id&gt;/training_histories/&lt;level&gt;/real/
+&lt;cohort_id&gt;/training_histories/&lt;level&gt;/null/
+&lt;cohort_id&gt;/training_histories/&lt;level&gt;/real_cv/
+</code></pre></div>
+<p><code>real/</code> and <code>null/</code> hold <code>training_history.yaml</code> with <code>results.yaml</code>; at the main level after cross-validation, <code>real/</code> holds the selected fold's history and <code>fold_info.yaml</code>. <code>real_cv/</code> holds every cross-validation fold (<code>fold_&lt;i&gt;/</code> with <code>training_history.yaml</code>, <code>fold_info.yaml</code>, <code>config.yaml</code> and the fold's checkpoints), <code>cv_results.yaml</code> and the run folder <code>cv_run/</code>.</p>
+<h2 id="raw-attributions">Raw attributions<a class="headerlink" href="#raw-attributions" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>&lt;cohort_id&gt;/raw_attributions/&lt;level&gt;/real/
+&lt;cohort_id&gt;/raw_attributions/&lt;level&gt;/null/
+</code></pre></div>
+<p>Each folder is the explainability output of one model. Key files:</p>
+<div class="highlight"><pre><span></span><code>sieve_variant_rankings.csv
+sieve_gene_rankings.csv
+sieve_interactions.csv
+attributions.npz
+analysis_metadata.yaml
+</code></pre></div>
+<h2 id="co2-consumption">CO2 consumption<a class="headerlink" href="#co2-consumption" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>&lt;cohort_id&gt;/co2_consumption/&lt;level&gt;/real/
+&lt;cohort_id&gt;/co2_consumption/&lt;level&gt;/null/
+&lt;cohort_id&gt;/co2_consumption/grid_search/
+</code></pre></div>
+<p>CodeCarbon measurements: <code>emissions.csv</code> of the training (the whole cross-validation for the main real model) and <code>explain_emissions.csv</code> of the explanation; one file per grid run in <code>grid_search/</code>.</p>
+<h2 id="ablation-comparison-across-levels">Ablation comparison across levels<a class="headerlink" href="#ablation-comparison-across-levels" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>&lt;cohort_id&gt;/ablation/comparison_levels/
 &lt;cohort_id&gt;/ablation/comparison_levels/delta_rank/
 &lt;cohort_id&gt;/ablation/comparison_levels/z_attribution/
-&lt;cohort_id&gt;/ablation/gene_significance_rankings_delta/L*/
-&lt;cohort_id&gt;/ablation/gene_significance_rankings_zattr/L*/
-&lt;cohort_id&gt;/ablation/variants_significance_rankings/L*/
 </code></pre></div>
 <p>Key files:</p>
 <div class="highlight"><pre><span></span><code>ablation_summary.tsv
@@ -1084,11 +1111,8 @@ ablation_summary.yaml
 ablation_jaccard_matrix.tsv
 level_specific_variants.tsv
 ablation_comparison_plot.png
-gene_list_by_delta_rank.tsv
-gene_list_by_z_attribution.tsv
-variant_significance_rankings.csv
 </code></pre></div>
-<p><code>ablation_summary.tsv</code> lists the validation AUC, accuracy and loss of the real model at each level. When the ablation takes <code>--default_train_level</code> from the main analysis, that row is the best cross-validation fold at its best epoch, and the other levels are single trainings on that fold's partition. When the ablation trains that level itself (see <a href="https://github.com/lescailab/sieve-nextflow/blob/dev/docs/output.md#annotation-levels-in-the-ablation">Annotation levels in the ablation</a>), its outputs at that level are published under <code>ablation/retrained_&lt;level&gt;/</code>. <code>delta_rank/</code> compares the bootstrap-calibrated rankings of the levels by delta rank, the primary comparison; <code>z_attribution/</code> compares the chrX-corrected rankings by z-attribution, for visualisation. Each holds <code>ablation_jaccard_matrix.tsv</code>, <code>level_specific_variants.tsv</code> and <code>ablation_comparison_plot.png</code>.</p>
+<p><code>ablation_summary.tsv</code> lists the validation AUC, accuracy and loss of the real model at each level. When the ablation takes <code>--default_train_level</code> from the main analysis, that row is the best cross-validation fold at its best epoch, and the other levels are single trainings on that fold's partition. When the ablation trains that level itself (see <a href="https://github.com/lescailab/sieve-nextflow/blob/dev/docs/output.md#annotation-levels-in-the-ablation">Annotation levels in the ablation</a>), its outputs at that level are published as level <code>retrained_&lt;level&gt;</code>, in <code>ablation/retrained_&lt;level&gt;/</code> and the matching folders of <code>training_histories/</code>, <code>raw_attributions/</code> and <code>co2_consumption/</code>. <code>delta_rank/</code> compares the bootstrap-calibrated rankings of the levels by delta rank, the primary comparison; <code>z_attribution/</code> compares the chrX-corrected rankings by z-attribution, for visualisation. Each holds <code>ablation_jaccard_matrix.tsv</code>, <code>level_specific_variants.tsv</code> and <code>ablation_comparison_plot.png</code>.</p>
 <h2 id="epistasis">Epistasis<a class="headerlink" href="#epistasis" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>&lt;cohort_id&gt;/epistasis/L3/epistasis_audit/
 &lt;cohort_id&gt;/epistasis/L3/gene_interactions/
@@ -1116,7 +1140,9 @@ pipeline_info/execution_trace_&lt;timestamp&gt;.txt
 pipeline_info/pipeline_dag_&lt;timestamp&gt;.html
 pipeline_info/params_&lt;timestamp&gt;.json
 pipeline_info/nf_core_sieve_software_versions.yml
+pipeline_info/manifest.tsv
 </code></pre></div>
+<p><code>manifest.tsv</code> lists every file published under <code>&lt;cohort_id&gt;/</code>, one row per file, with its cohort, level, model, path, producing process, task hash, size and CRC32C checksum.</p>
 <p>Use these files to audit command parameters, runtime behaviour, task failures, and software versions.</p>
 
 

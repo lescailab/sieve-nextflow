@@ -915,7 +915,7 @@
 <td>Grid search with cross-validation</td>
 <td>Leave <code>--train_lr</code>, <code>--train_lambda_attr</code> and <code>--train_latent_dim</code> unset, and use <code>--cv_folds</code> greater than <code>1</code>. This is the default.</td>
 <td><code>SIEVE_TRAIN_SINGLE_GRID</code> and <code>SIEVE_SELECT_BEST_PARAMS</code> resolve the parameter grid. <code>SIEVE_TRAIN_CV</code> and <code>SIEVE_SELECT_BEST_CHECKPOINT</code> then run.</td>
-<td><code>real_experiments/L3/cross_fold/cv_output/fold_*/</code> plus <code>real_experiments/L3/training/best_checkpoint.pt</code>, <code>best_fold_config.yaml</code> and <code>cv_folds_summary.tsv</code>.</td>
+<td><code>training_histories/L3/real_cv/fold_*/</code> plus <code>ablation/L3/real/best_model.pt</code>, <code>config.yaml</code>, <code>fold_info.yaml</code> and <code>cv_folds_summary.tsv</code>.</td>
 </tr>
 <tr>
 <td>Fixed hyperparameters with cross-validation</td>
@@ -927,7 +927,7 @@
 <td>Fixed hyperparameters with one training run</td>
 <td>Supply all three fixed parameters and set <code>--cv_folds 1</code>.</td>
 <td><code>SIEVE_EMIT_BEST_PARAMS</code> resolves the parameters and <code>SIEVE_TRAIN_SINGLE_MAIN</code> trains once with <code>--val_split</code>. Grid search, <code>SIEVE_TRAIN_CV</code> and <code>SIEVE_SELECT_BEST_CHECKPOINT</code> are skipped.</td>
-<td><code>real_experiments/L3/training/best_model.pt</code>, <code>config.yaml</code> and <code>results.yaml</code>. No <code>cross_fold/</code> output is published.</td>
+<td><code>ablation/L3/real/best_model.pt</code>, <code>config.yaml</code> and <code>results.yaml</code>. No <code>real_cv/</code> output is published.</td>
 </tr>
 </tbody>
 </table>

@@ -892,12 +892,12 @@ ABLATION uses preprocessed data, sex map, best params, and null-preprocessed dat
 to create per-level real/null training and attribution comparisons.
 </code></pre></div>
 <h2 id="published-output-model">Published output model<a class="headerlink" href="#published-output-model" title="Permanent link">&para;</a></h2>
-<p>The pipeline uses Nextflow workflow outputs rather than per-process <code>publishDir</code> blocks. The publish destinations are declared in the <code>output {}</code> block of <code>main.nf</code>, with paths such as:</p>
-<div class="highlight"><pre><span></span><code>${params.cohort_id}/data
-${params.cohort_id}/real_experiments/L3/training
-${params.cohort_id}/attribution_comparison/L3
-pipeline_info
+<p>The pipeline uses Nextflow workflow outputs rather than per-process <code>publishDir</code> blocks. Each published item carries its destination, a path under <code>${params.cohort_id}/</code> such as:</p>
+<div class="highlight"><pre><span></span><code>${params.cohort_id}/data/preprocessed.pt
+${params.cohort_id}/ablation/L3/real/best_model.pt
+${params.cohort_id}/raw_attributions/L3/null
 </code></pre></div>
+<p>The <code>output {}</code> block of <code>main.nf</code> publishes each item at that path, and <code>pipeline_info/manifest.tsv</code> lists every published file with the task that wrote it.</p>
 <p>This is why the published tree is grouped by <code>--cohort_id</code>.</p>
 
 

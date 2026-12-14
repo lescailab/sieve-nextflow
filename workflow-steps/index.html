@@ -1008,9 +1008,9 @@
 <div class="highlight"><pre><span></span><code>--best_checkpoint /path/to/best_model.pt --checkpoint_config /path/to/config.yaml
 </code></pre></div>
 <p>Key outputs:</p>
-<div class="highlight"><pre><span></span><code>&lt;cohort_id&gt;/real_experiments/L3/cross_fold/cv_output/fold_*/
-&lt;cohort_id&gt;/real_experiments/L3/training/best_checkpoint.pt
-&lt;cohort_id&gt;/real_experiments/L3/training/best_fold_config.yaml
+<div class="highlight"><pre><span></span><code>&lt;cohort_id&gt;/training_histories/L3/real_cv/fold_*/
+&lt;cohort_id&gt;/ablation/L3/real/best_model.pt
+&lt;cohort_id&gt;/ablation/L3/real/config.yaml
 </code></pre></div>
 <h2 id="explain">Explain<a class="headerlink" href="#explain" title="Permanent link">&para;</a></h2>
 <p>Purpose: run SIEVE explainability on the selected real-data checkpoint.</p>
@@ -1027,7 +1027,7 @@ sieve_interactions.csv
 explain_output/attributions.npz
 </code></pre></div>
 <p>Published under:</p>
-<div class="highlight"><pre><span></span><code>&lt;cohort_id&gt;/real_experiments/L3/attributions/
+<div class="highlight"><pre><span></span><code>&lt;cohort_id&gt;/raw_attributions/L3/real/
 </code></pre></div>
 <h2 id="null">Null<a class="headerlink" href="#null" title="Permanent link">&para;</a></h2>
 <p>Purpose: create a shuffled/null baseline, train a null model, explain it, and compare real-vs-null attributions.</p>
@@ -1041,8 +1041,9 @@ explain_output/attributions.npz
 <li><code>SIEVE_CORRECT_CHRX_BIAS</code> emits corrected rankings.</li>
 </ul>
 <p>Published under:</p>
-<div class="highlight"><pre><span></span><code>&lt;cohort_id&gt;/null_baselines/L3/
-&lt;cohort_id&gt;/attribution_comparison/L3/
+<div class="highlight"><pre><span></span><code>&lt;cohort_id&gt;/ablation/L3/
+&lt;cohort_id&gt;/raw_attributions/L3/null/
+&lt;cohort_id&gt;/training_histories/L3/null/
 </code></pre></div>
 <h2 id="ablation">Ablation<a class="headerlink" href="#ablation" title="Permanent link">&para;</a></h2>
 <p>Purpose: repeat training and attribution comparison for annotation levels <code>L0</code>, <code>L1</code>, <code>L2</code>, and <code>L3</code>.</p>
@@ -1057,10 +1058,10 @@ explain_output/attributions.npz
 <li>Gene lists and the combined comparison plot: <code>SIEVE_GENERATE_GENE_LIST</code>, <code>SIEVE_PLOT_ABLATION_COMPARISON</code></li>
 </ul>
 <p>Published under:</p>
-<div class="highlight"><pre><span></span><code>&lt;cohort_id&gt;/real_experiments/L*/
-&lt;cohort_id&gt;/null_baselines/L*/
-&lt;cohort_id&gt;/attribution_comparison/L*/
-&lt;cohort_id&gt;/ablation/
+<div class="highlight"><pre><span></span><code>&lt;cohort_id&gt;/ablation/L*/
+&lt;cohort_id&gt;/ablation/comparison_levels/
+&lt;cohort_id&gt;/training_histories/L*/
+&lt;cohort_id&gt;/raw_attributions/L*/
 </code></pre></div>
 <p>When <code>ablation</code> is selected, <code>SIEVE_CREATE_NULL_BASELINE</code> runs automatically to produce the shuffled null dataset, regardless of whether <code>null</code> is also selected. Running <code>--execute_step ablation</code> therefore always produces per-level null comparisons. Including <code>null</code> additionally runs the full L3 null training, explanation, and attribution comparison.</p>
 <h2 id="epistasis">Epistasis<a class="headerlink" href="#epistasis" title="Permanent link">&para;</a></h2>

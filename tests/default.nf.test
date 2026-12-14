@@ -22,15 +22,15 @@ nextflow_pipeline {
                 { assert new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").text.contains("SIEVE_COLLECT_PLOTS") },
                 { assert new File("$outputDir/cohort/data/sample_sex.tsv").exists() },
                 { assert new File("$outputDir/cohort/data/preprocessed.pt").exists() },
-                { assert new File("$outputDir/cohort/real_experiments/L3/training/best_checkpoint.pt").exists() },
-                { assert new File("$outputDir/cohort/real_experiments/L3/training/cv_folds_summary.tsv").exists() },
-                { assert new File("$outputDir/cohort/real_experiments/L3/attributions/explain_output/sieve_variant_rankings.csv").exists() },
-                { assert new File("$outputDir/cohort/real_experiments/L3/attributions/explain_output/sieve_gene_rankings.csv").exists() },
+                { assert new File("$outputDir/cohort/ablation/L3/real/best_model.pt").exists() },
+                { assert new File("$outputDir/cohort/ablation/L3/real/cv_folds_summary.tsv").exists() },
+                { assert new File("$outputDir/cohort/raw_attributions/L3/real/sieve_variant_rankings.csv").exists() },
+                { assert new File("$outputDir/cohort/raw_attributions/L3/real/sieve_gene_rankings.csv").exists() },
                 { assert new File("$outputDir/cohort/validation/validation_output/validation_report.yaml").exists() },
                 { assert new File("$outputDir/cohort/ablation/comparison_levels/ablation_summary.tsv").exists() },
-                { assert new File("$outputDir/cohort/null_baselines/L3/training/best_model.pt").exists() },
-                { assert new File("$outputDir/cohort/attribution_comparison/L3/comparison_summary.yaml").exists() },
-                { assert new File("$outputDir/cohort/attribution_comparison/L3/corrected/corrected_variant_rankings.csv").exists() },
+                { assert new File("$outputDir/cohort/ablation/L3/null/best_model.pt").exists() },
+                { assert new File("$outputDir/cohort/ablation/L3/comparison/comparison_summary.yaml").exists() },
+                { assert new File("$outputDir/cohort/ablation/L3/comparison/corrected/corrected_variant_rankings.csv").exists() },
                 { assert new File("$outputDir/cohort/validation/plots_manifest.tsv").exists() }
             )
         }
@@ -60,9 +60,9 @@ nextflow_pipeline {
             assertAll(
                 { assert workflow.success },
                 { assert new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").exists() },
-                { assert new File("$outputDir/cohort/real_experiments/L3/attributions/explain_output/sieve_variant_rankings.csv").exists() },
+                { assert new File("$outputDir/cohort/raw_attributions/L3/real/sieve_variant_rankings.csv").exists() },
+                // The supplied checkpoint is an input, not a result: nothing is trained or compared
                 { assert !new File("$outputDir/cohort/ablation").exists() },
-                { assert !new File("$outputDir/cohort/null_baselines").exists() },
                 { assert !new File("$outputDir/cohort/validation").exists() },
                 { assert !new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").text.contains("SIEVE_TRAIN_CV") },
                 { assert !new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").text.contains("SIEVE_SELECT_BEST_PARAMS") }
@@ -95,15 +95,14 @@ nextflow_pipeline {
                 { assert workflow.success },
                 { assert new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").exists() },
                 { assert new File("$outputDir/cohort/ablation/comparison_levels/ablation_summary.tsv").exists() },
-                { assert new File("$outputDir/cohort/real_experiments/L0/training/ablation_L0_selection_payload/results.yaml").exists() },
-                { assert new File("$outputDir/cohort/real_experiments/L1/training/ablation_L1_selection_payload/results.yaml").exists() },
-                { assert new File("$outputDir/cohort/real_experiments/L2/training/ablation_L2_selection_payload/results.yaml").exists() },
-                { assert new File("$outputDir/cohort/real_experiments/L3/training/ablation_L3_selection_payload/results.yaml").exists() },
-                { assert !new File("$outputDir/cohort/real_experiments/L3/training/best_checkpoint.pt").exists() },
+                { assert new File("$outputDir/cohort/ablation/L0/real/results.yaml").exists() },
+                { assert new File("$outputDir/cohort/ablation/L1/real/results.yaml").exists() },
+                { assert new File("$outputDir/cohort/ablation/L2/real/results.yaml").exists() },
+                { assert new File("$outputDir/cohort/ablation/L3/real/results.yaml").exists() },
+                { assert !new File("$outputDir/cohort/ablation/L3/real/cv_folds_summary.tsv").exists() },
                 // Ablation trains one null model per level; the main-model null is not trained.
-                { assert new File("$outputDir/cohort/null_baselines/L0/training/null_ablation_L0_selection_payload").exists() },
-                { assert new File("$outputDir/cohort/null_baselines/L3/training/null_ablation_L3_selection_payload").exists() },
-                { assert !new File("$outputDir/cohort/null_baselines/L3/training/best_model.pt").exists() },
+                { assert new File("$outputDir/cohort/ablation/L0/null/best_model.pt").exists() },
+                { assert new File("$outputDir/cohort/ablation/L3/null/best_model.pt").exists() },
                 { assert !new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").readLines().contains("SIEVE_TRAIN_SINGLE_NULL:") },
                 { assert !new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").text.contains("SIEVE_INFER_SEX") },
                 { assert !new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").text.contains("SIEVE_PREPROCESS") },
@@ -139,11 +138,11 @@ nextflow_pipeline {
                 { assert new File("$outputDir/cohort/data/sample_sex.tsv").exists() },
                 { assert new File("$outputDir/cohort/data/preprocessed.pt").exists() },
                 { assert new File("$outputDir/cohort/ablation/comparison_levels/ablation_summary.tsv").exists() },
-                { assert new File("$outputDir/cohort/real_experiments/L0/training/ablation_L0_selection_payload/results.yaml").exists() },
-                { assert new File("$outputDir/cohort/real_experiments/L1/training/ablation_L1_selection_payload/results.yaml").exists() },
-                { assert new File("$outputDir/cohort/real_experiments/L2/training/ablation_L2_selection_payload/results.yaml").exists() },
-                { assert new File("$outputDir/cohort/real_experiments/L3/training/ablation_L3_selection_payload/results.yaml").exists() },
-                { assert !new File("$outputDir/cohort/real_experiments/L3/training/best_checkpoint.pt").exists() },
+                { assert new File("$outputDir/cohort/ablation/L0/real/results.yaml").exists() },
+                { assert new File("$outputDir/cohort/ablation/L1/real/results.yaml").exists() },
+                { assert new File("$outputDir/cohort/ablation/L2/real/results.yaml").exists() },
+                { assert new File("$outputDir/cohort/ablation/L3/real/results.yaml").exists() },
+                { assert !new File("$outputDir/cohort/ablation/L3/real/cv_folds_summary.tsv").exists() },
                 { assert new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").text.contains("SIEVE_SELECT_BEST_PARAMS") },
                 { assert !new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").text.contains("SIEVE_TRAIN_CV") }
             )
@@ -171,10 +170,10 @@ nextflow_pipeline {
                 { assert new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").exists() },
                 { assert new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").text.contains("SIEVE_EMIT_BEST_PARAMS") },
                 { assert !new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").text.contains("SIEVE_SELECT_BEST_PARAMS") },
-                { assert new File("$outputDir/cohort/real_experiments/L3/training/best_checkpoint.pt").exists() },
-                { assert new File("$outputDir/cohort/discovery/gene_list_by_delta_rank.tsv").exists() },
-                { assert new File("$outputDir/cohort/discovery/gene_list_by_z_attribution.tsv").exists() },
-                { assert new File("$outputDir/cohort/discovery/variant_significance_rankings.csv").exists() }
+                { assert new File("$outputDir/cohort/ablation/L3/real/best_model.pt").exists() },
+                { assert new File("$outputDir/cohort/ablation/L3/gene_lists/gene_list_by_delta_rank.tsv").exists() },
+                { assert new File("$outputDir/cohort/ablation/L3/gene_lists/gene_list_by_z_attribution.tsv").exists() },
+                { assert new File("$outputDir/cohort/ablation/L3/gene_lists/variant_significance_rankings.csv").exists() }
             )
         }
     }
@@ -203,8 +202,8 @@ nextflow_pipeline {
                 { assert !new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").text.contains("SIEVE_SELECT_BEST_PARAMS") },
                 { assert !new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").text.contains("SIEVE_TRAIN_CV") },
                 { assert !new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").text.contains("SIEVE_SELECT_BEST_CHECKPOINT") },
-                { assert new File("$outputDir/cohort/discovery/gene_list_by_delta_rank.tsv").exists() },
-                { assert new File("$outputDir/cohort/discovery/variant_significance_rankings.csv").exists() }
+                { assert new File("$outputDir/cohort/ablation/L3/gene_lists/gene_list_by_delta_rank.tsv").exists() },
+                { assert new File("$outputDir/cohort/ablation/L3/gene_lists/variant_significance_rankings.csv").exists() }
             )
         }
     }
@@ -265,9 +264,9 @@ nextflow_pipeline {
         then {
             assertAll(
                 { assert workflow.success },
-                { assert new File("$outputDir/cohort/null_baselines/L3/null_dataset").exists() },
-                { assert new File("$outputDir/cohort/null_baselines/L3/training/best_model.pt").exists() },
-                { assert new File("$outputDir/cohort/co2").exists() },
+                { assert new File("$outputDir/cohort/data/null_dataset").exists() },
+                { assert new File("$outputDir/cohort/ablation/L3/null/best_model.pt").exists() },
+                { assert new File("$outputDir/cohort/co2_consumption").exists() },
                 { assert new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").text.contains("SIEVE_SELECT_BEST_CHECKPOINT") }
             )
         }
@@ -292,7 +291,7 @@ nextflow_pipeline {
         then {
             assertAll(
                 { assert workflow.success },
-                { assert new File("$outputDir/cohort/real_experiments/L3/training/best_checkpoint.pt").exists() }
+                { assert new File("$outputDir/cohort/ablation/L3/real/best_model.pt").exists() }
             )
         }
     }
@@ -323,7 +322,7 @@ nextflow_pipeline {
         then {
             assertAll(
                 { assert workflow.success },
-                { assert new File("$outputDir/cohort/null_baselines/L3/null_dataset").exists() },
+                { assert new File("$outputDir/cohort/data/null_dataset").exists() },
                 { assert !new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").text.contains("PLINK2_EXOME_PCA") },
                 { assert !new File("$outputDir/pipeline_info/nf_core_sieve_software_versions.yml").text.contains("SIEVE_PREPROCESS") }
             )
@@ -471,7 +470,7 @@ nextflow_pipeline {
         then {
             assertAll(
                 { assert workflow.success },
-                { assert new File("$outputDir/cohort/real_experiments/L3/attributions/explain_output/sieve_variant_rankings.csv").exists() }
+                { assert new File("$outputDir/cohort/raw_attributions/L3/real/sieve_variant_rankings.csv").exists() }
             )
         }
     }

@@ -9,7 +9,7 @@ include { TRAIN_AND_EXPLAIN } from '../subworkflows/local/train_and_explain/main
 include { ABLATION          } from '../subworkflows/local/ablation/main'
 include { EPISTASIS         } from '../subworkflows/local/epistasis/main'
 include { VALIDATION        } from '../subworkflows/local/validation/main'
-include { resolveExecuteSteps; softwareVersionsToYAML } from '../lib/sieve_helpers'
+include { resolveExecuteSteps; softwareVersionsToYAML; retargetLevel; manifestHeader; manifestRows } from '../lib/sieve_helpers'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -53,8 +53,8 @@ workflow SIEVE {
     // SUBWORKFLOW: Training hyperparameters — provided file, fixed values or grid search
     //
     ch_best_params_map_keyed = channel.empty()
-    ch_published_co2 = channel.empty()
-    ch_published_null_dataset = channel.empty()
+    // Every published item: [level, model, path under the cohort folder, source file or directory]
+    ch_published = channel.empty()
 
     if (needBestParams) {
         RESOLVE_TRAINING_PARAMS(
@@ -65,24 +65,15 @@ workflow SIEVE {
         )
         ch_versions = ch_versions.mix(RESOLVE_TRAINING_PARAMS.out.versions)
         ch_plot_sources = ch_plot_sources.mix(RESOLVE_TRAINING_PARAMS.out.plot_sources)
-        ch_published_co2 = ch_published_co2.mix(RESOLVE_TRAINING_PARAMS.out.published_co2)
+        ch_published = ch_published.mix(
+            RESOLVE_TRAINING_PARAMS.out.published_co2.map { emissions -> tuple('-', '-', "co2_consumption/grid_search/${emissions.name}", emissions) }
+        )
         ch_best_params_map_keyed = RESOLVE_TRAINING_PARAMS.out.best_params_map_keyed
     }
 
     //
     // SUBWORKFLOW: Train and explain — CV training, best checkpoint, explainability, null baseline comparison
     //
-    ch_published_best_model = channel.empty()
-    ch_published_cv_folds = channel.empty()
-    ch_published_explainability_best = channel.empty()
-    ch_published_null_model = channel.empty()
-    ch_published_null_attributions = channel.empty()
-    ch_published_null_comparison = channel.empty()
-    ch_published_null_comparison_corrected = channel.empty()
-    ch_published_bootstrap_calibration = channel.empty()
-    ch_published_gene_list_delta = channel.empty()
-    ch_published_gene_list_zattr = channel.empty()
-    ch_published_variant_significance = channel.empty()
     ch_real_rankings = channel.empty()
     ch_null_attributions_npz = channel.value([])
     ch_null_variant_rankings = channel.value([])
@@ -92,9 +83,6 @@ workflow SIEVE {
     ch_main_selection_payload = channel.empty()
     ch_main_corrected = channel.empty()
     ch_main_calibrated = channel.empty()
-    ch_main_gene_list_delta = channel.empty()
-    ch_main_gene_list_zattr = channel.empty()
-    ch_main_variant_significance = channel.empty()
 
     if (needBestCheckpoint || needExplain || targetNull || targetAblation) {
         TRAIN_AND_EXPLAIN(
@@ -106,19 +94,7 @@ workflow SIEVE {
         )
         ch_versions = ch_versions.mix(TRAIN_AND_EXPLAIN.out.versions)
         ch_plot_sources = ch_plot_sources.mix(TRAIN_AND_EXPLAIN.out.plot_sources)
-        ch_published_best_model = TRAIN_AND_EXPLAIN.out.published_best_model
-        ch_published_cv_folds = TRAIN_AND_EXPLAIN.out.published_cv_folds
-        ch_published_co2 = ch_published_co2.mix(TRAIN_AND_EXPLAIN.out.published_co2)
-        ch_published_null_dataset = TRAIN_AND_EXPLAIN.out.published_null_dataset
-        ch_published_explainability_best = TRAIN_AND_EXPLAIN.out.published_explainability_best
-        ch_published_null_model = TRAIN_AND_EXPLAIN.out.published_null_model
-        ch_published_null_attributions = TRAIN_AND_EXPLAIN.out.published_null_attributions
-        ch_published_null_comparison = TRAIN_AND_EXPLAIN.out.published_null_comparison
-        ch_published_null_comparison_corrected = TRAIN_AND_EXPLAIN.out.published_null_comparison_corrected
-        ch_published_bootstrap_calibration = TRAIN_AND_EXPLAIN.out.published_bootstrap_calibration
-        ch_published_gene_list_delta = TRAIN_AND_EXPLAIN.out.published_gene_list_delta
-        ch_published_gene_list_zattr = TRAIN_AND_EXPLAIN.out.published_gene_list_zattr
-        ch_published_variant_significance = TRAIN_AND_EXPLAIN.out.published_variant_significance
+        ch_published = ch_published.mix(TRAIN_AND_EXPLAIN.out.published)
         ch_real_rankings = TRAIN_AND_EXPLAIN.out.real_rankings
         ch_null_attributions_npz = TRAIN_AND_EXPLAIN.out.null_attributions_npz
         ch_null_variant_rankings = TRAIN_AND_EXPLAIN.out.null_variant_rankings
@@ -128,59 +104,11 @@ workflow SIEVE {
         ch_main_selection_payload = TRAIN_AND_EXPLAIN.out.main_selection_payload
         ch_main_corrected = TRAIN_AND_EXPLAIN.out.main_corrected
         ch_main_calibrated = TRAIN_AND_EXPLAIN.out.main_calibrated
-        ch_main_gene_list_delta = TRAIN_AND_EXPLAIN.out.main_gene_list_delta
-        ch_main_gene_list_zattr = TRAIN_AND_EXPLAIN.out.main_gene_list_zattr
-        ch_main_variant_significance = TRAIN_AND_EXPLAIN.out.main_variant_significance
     }
 
     //
     // SUBWORKFLOW: Ablation — train per-level models, explain, per-level null comparison, gene lists, compare
     //
-    ch_ablation_training_l0 = channel.empty()
-    ch_ablation_training_l1 = channel.empty()
-    ch_ablation_training_l2 = channel.empty()
-    ch_ablation_training_l3 = channel.empty()
-    ch_ablation_attributions_l0 = channel.empty()
-    ch_ablation_attributions_l1 = channel.empty()
-    ch_ablation_attributions_l2 = channel.empty()
-    ch_ablation_attributions_l3 = channel.empty()
-    ch_ablation_null_training_l0 = channel.empty()
-    ch_ablation_null_training_l1 = channel.empty()
-    ch_ablation_null_training_l2 = channel.empty()
-    ch_ablation_null_training_l3 = channel.empty()
-    ch_ablation_null_attributions_l0 = channel.empty()
-    ch_ablation_null_attributions_l1 = channel.empty()
-    ch_ablation_null_attributions_l2 = channel.empty()
-    ch_ablation_null_attributions_l3 = channel.empty()
-    ch_ablation_comparison_l0 = channel.empty()
-    ch_ablation_comparison_l1 = channel.empty()
-    ch_ablation_comparison_l2 = channel.empty()
-    ch_ablation_comparison_l3 = channel.empty()
-    ch_ablation_comparison_corrected_l0 = channel.empty()
-    ch_ablation_comparison_corrected_l1 = channel.empty()
-    ch_ablation_comparison_corrected_l2 = channel.empty()
-    ch_ablation_comparison_corrected_l3 = channel.empty()
-    ch_ablation_bootstrap_l0 = channel.empty()
-    ch_ablation_bootstrap_l1 = channel.empty()
-    ch_ablation_bootstrap_l2 = channel.empty()
-    ch_ablation_bootstrap_l3 = channel.empty()
-    ch_ablation_gene_delta_l0 = channel.empty()
-    ch_ablation_gene_delta_l1 = channel.empty()
-    ch_ablation_gene_delta_l2 = channel.empty()
-    ch_ablation_gene_delta_l3 = channel.empty()
-    ch_ablation_gene_zattr_l0 = channel.empty()
-    ch_ablation_gene_zattr_l1 = channel.empty()
-    ch_ablation_gene_zattr_l2 = channel.empty()
-    ch_ablation_gene_zattr_l3 = channel.empty()
-    ch_ablation_variant_significance_l0 = channel.empty()
-    ch_ablation_variant_significance_l1 = channel.empty()
-    ch_ablation_variant_significance_l2 = channel.empty()
-    ch_ablation_variant_significance_l3 = channel.empty()
-    ch_published_ablation_summary = channel.empty()
-    ch_ablation_retrained_main_level = channel.empty()
-    ch_published_ablation_ranking_delta = channel.empty()
-    ch_published_ablation_ranking_zattr = channel.empty()
-
     if (targetAblation) {
         // A fold partition exists only when cross-validation runs in this pipeline run: the condition of nullUsesFoldSplit
         // in TRAIN_AND_EXPLAIN, plus needBestCheckpoint, because a run with ablation alone trains no CV models.
@@ -213,90 +141,28 @@ workflow SIEVE {
             reuseMainLevel,
             ch_main_selection_payload,
             ch_main_corrected,
-            ch_main_calibrated,
-            ch_main_gene_list_delta,
-            ch_main_gene_list_zattr,
-            ch_main_variant_significance
+            ch_main_calibrated
         )
         ch_versions = ch_versions.mix(ABLATION.out.versions)
         ch_plot_sources = ch_plot_sources.mix(ABLATION.out.plot_sources)
-        ch_published_ablation_summary = ABLATION.out.published_ablation_summary
-        ch_published_ablation_ranking_delta = ABLATION.out.published_ranking_delta
-        ch_published_ablation_ranking_zattr = ABLATION.out.published_ranking_zattr
-        ch_published_co2 = ch_published_co2.mix(ABLATION.out.published_co2)
 
-        // Split per-level channels by meta.level for publishing
-        // When the ablation trains default_train_level itself while the main branch also runs,
-        // its outputs at that level would land in the main analysis folders. They are published
-        // under ablation/retrained_<level>/ instead.
+        // When the ablation trains default_train_level itself while the main analysis also runs,
+        // its outputs at that level are published as level retrained_<level>, beside the main
+        // analysis's: ablation/retrained_<level>/, raw_attributions/retrained_<level>/, and so on.
         def separateMainLevel = !reuseMainLevel && (needBestCheckpoint || targetNull)
-        def isRetrainedMain = { meta -> separateMainLevel && meta.level == params.default_train_level }
-        ch_ablation_retrained_main_level = channel.empty()
-            .mix(ABLATION.out.ablation_training_per_level.filter { meta, _d -> isRetrainedMain(meta) }.map { _meta, d -> tuple('real_experiments/training', d) })
-            .mix(ABLATION.out.ablation_attributions_per_level.filter { meta, _d -> isRetrainedMain(meta) }.map { _meta, d -> tuple('real_experiments/attributions', d) })
-            .mix(ABLATION.out.null_training_per_level.filter { meta, _d -> isRetrainedMain(meta) }.map { _meta, d -> tuple('null_baselines/training', d) })
-            .mix(ABLATION.out.null_attributions_per_level.filter { meta, _d -> isRetrainedMain(meta) }.map { _meta, d -> tuple('null_baselines/attributions', d) })
-            .mix(ABLATION.out.attribution_comparison_per_level.filter { meta, _s, _d -> isRetrainedMain(meta) }.flatMap { _meta, summary, dir -> [tuple('attribution_comparison', summary), tuple('attribution_comparison', dir)] })
-            .mix(ABLATION.out.attribution_comparison_corrected_per_level.filter { meta, _d -> isRetrainedMain(meta) }.map { _meta, d -> tuple('attribution_comparison', d) })
-            .mix(ABLATION.out.bootstrap_calibration_per_level.filter { meta, _f -> isRetrainedMain(meta) }.map { _meta, f -> tuple('attribution_comparison', f) })
-
-        ch_ablation_training_l0 = ABLATION.out.ablation_training_per_level.filter { meta, _d -> meta.level == 'L0' && !isRetrainedMain(meta) }.map { _meta, d -> d }
-        ch_ablation_training_l1 = ABLATION.out.ablation_training_per_level.filter { meta, _d -> meta.level == 'L1' && !isRetrainedMain(meta) }.map { _meta, d -> d }
-        ch_ablation_training_l2 = ABLATION.out.ablation_training_per_level.filter { meta, _d -> meta.level == 'L2' && !isRetrainedMain(meta) }.map { _meta, d -> d }
-        ch_ablation_training_l3 = ABLATION.out.ablation_training_per_level.filter { meta, _d -> meta.level == 'L3' && !isRetrainedMain(meta) }.map { _meta, d -> d }
-
-        ch_ablation_attributions_l0 = ABLATION.out.ablation_attributions_per_level.filter { meta, _d -> meta.level == 'L0' && !isRetrainedMain(meta) }.map { _meta, d -> d }
-        ch_ablation_attributions_l1 = ABLATION.out.ablation_attributions_per_level.filter { meta, _d -> meta.level == 'L1' && !isRetrainedMain(meta) }.map { _meta, d -> d }
-        ch_ablation_attributions_l2 = ABLATION.out.ablation_attributions_per_level.filter { meta, _d -> meta.level == 'L2' && !isRetrainedMain(meta) }.map { _meta, d -> d }
-        ch_ablation_attributions_l3 = ABLATION.out.ablation_attributions_per_level.filter { meta, _d -> meta.level == 'L3' && !isRetrainedMain(meta) }.map { _meta, d -> d }
-
-        ch_ablation_null_training_l0 = ABLATION.out.null_training_per_level.filter { meta, _d -> meta.level == 'L0' && !isRetrainedMain(meta) }.map { _meta, d -> d }
-        ch_ablation_null_training_l1 = ABLATION.out.null_training_per_level.filter { meta, _d -> meta.level == 'L1' && !isRetrainedMain(meta) }.map { _meta, d -> d }
-        ch_ablation_null_training_l2 = ABLATION.out.null_training_per_level.filter { meta, _d -> meta.level == 'L2' && !isRetrainedMain(meta) }.map { _meta, d -> d }
-        ch_ablation_null_training_l3 = ABLATION.out.null_training_per_level.filter { meta, _d -> meta.level == 'L3' && !isRetrainedMain(meta) }.map { _meta, d -> d }
-
-        ch_ablation_null_attributions_l0 = ABLATION.out.null_attributions_per_level.filter { meta, _d -> meta.level == 'L0' && !isRetrainedMain(meta) }.map { _meta, d -> d }
-        ch_ablation_null_attributions_l1 = ABLATION.out.null_attributions_per_level.filter { meta, _d -> meta.level == 'L1' && !isRetrainedMain(meta) }.map { _meta, d -> d }
-        ch_ablation_null_attributions_l2 = ABLATION.out.null_attributions_per_level.filter { meta, _d -> meta.level == 'L2' && !isRetrainedMain(meta) }.map { _meta, d -> d }
-        ch_ablation_null_attributions_l3 = ABLATION.out.null_attributions_per_level.filter { meta, _d -> meta.level == 'L3' && !isRetrainedMain(meta) }.map { _meta, d -> d }
-
-        ch_ablation_comparison_l0 = ABLATION.out.attribution_comparison_per_level.filter { meta, _s, _d -> meta.level == 'L0' && !isRetrainedMain(meta) }.map { _meta, summary, dir -> [summary, dir] }
-        ch_ablation_comparison_l1 = ABLATION.out.attribution_comparison_per_level.filter { meta, _s, _d -> meta.level == 'L1' && !isRetrainedMain(meta) }.map { _meta, summary, dir -> [summary, dir] }
-        ch_ablation_comparison_l2 = ABLATION.out.attribution_comparison_per_level.filter { meta, _s, _d -> meta.level == 'L2' && !isRetrainedMain(meta) }.map { _meta, summary, dir -> [summary, dir] }
-        ch_ablation_comparison_l3 = ABLATION.out.attribution_comparison_per_level.filter { meta, _s, _d -> meta.level == 'L3' && !isRetrainedMain(meta) }.map { _meta, summary, dir -> [summary, dir] }
-
-        ch_ablation_comparison_corrected_l0 = ABLATION.out.attribution_comparison_corrected_per_level.filter { meta, _d -> meta.level == 'L0' && !isRetrainedMain(meta) }.map { _meta, d -> d }
-        ch_ablation_comparison_corrected_l1 = ABLATION.out.attribution_comparison_corrected_per_level.filter { meta, _d -> meta.level == 'L1' && !isRetrainedMain(meta) }.map { _meta, d -> d }
-        ch_ablation_comparison_corrected_l2 = ABLATION.out.attribution_comparison_corrected_per_level.filter { meta, _d -> meta.level == 'L2' && !isRetrainedMain(meta) }.map { _meta, d -> d }
-        ch_ablation_comparison_corrected_l3 = ABLATION.out.attribution_comparison_corrected_per_level.filter { meta, _d -> meta.level == 'L3' && !isRetrainedMain(meta) }.map { _meta, d -> d }
-
-        ch_ablation_bootstrap_l0 = ABLATION.out.bootstrap_calibration_per_level.filter { meta, _f -> meta.level == 'L0' && !isRetrainedMain(meta) }.map { _meta, f -> f }
-        ch_ablation_bootstrap_l1 = ABLATION.out.bootstrap_calibration_per_level.filter { meta, _f -> meta.level == 'L1' && !isRetrainedMain(meta) }.map { _meta, f -> f }
-        ch_ablation_bootstrap_l2 = ABLATION.out.bootstrap_calibration_per_level.filter { meta, _f -> meta.level == 'L2' && !isRetrainedMain(meta) }.map { _meta, f -> f }
-        ch_ablation_bootstrap_l3 = ABLATION.out.bootstrap_calibration_per_level.filter { meta, _f -> meta.level == 'L3' && !isRetrainedMain(meta) }.map { _meta, f -> f }
-
-        ch_ablation_gene_delta_l0 = ABLATION.out.gene_list_delta_per_level.filter { meta, _f -> meta.level == 'L0' }.map { _meta, f -> f }
-        ch_ablation_gene_delta_l1 = ABLATION.out.gene_list_delta_per_level.filter { meta, _f -> meta.level == 'L1' }.map { _meta, f -> f }
-        ch_ablation_gene_delta_l2 = ABLATION.out.gene_list_delta_per_level.filter { meta, _f -> meta.level == 'L2' }.map { _meta, f -> f }
-        ch_ablation_gene_delta_l3 = ABLATION.out.gene_list_delta_per_level.filter { meta, _f -> meta.level == 'L3' }.map { _meta, f -> f }
-
-        ch_ablation_gene_zattr_l0 = ABLATION.out.gene_list_zattr_per_level.filter { meta, _f -> meta.level == 'L0' }.map { _meta, f -> f }
-        ch_ablation_gene_zattr_l1 = ABLATION.out.gene_list_zattr_per_level.filter { meta, _f -> meta.level == 'L1' }.map { _meta, f -> f }
-        ch_ablation_gene_zattr_l2 = ABLATION.out.gene_list_zattr_per_level.filter { meta, _f -> meta.level == 'L2' }.map { _meta, f -> f }
-        ch_ablation_gene_zattr_l3 = ABLATION.out.gene_list_zattr_per_level.filter { meta, _f -> meta.level == 'L3' }.map { _meta, f -> f }
-
-        ch_ablation_variant_significance_l0 = ABLATION.out.variant_significance_per_level.filter { meta, _f -> meta.level == 'L0' }.map { _meta, f -> f }
-        ch_ablation_variant_significance_l1 = ABLATION.out.variant_significance_per_level.filter { meta, _f -> meta.level == 'L1' }.map { _meta, f -> f }
-        ch_ablation_variant_significance_l2 = ABLATION.out.variant_significance_per_level.filter { meta, _f -> meta.level == 'L2' }.map { _meta, f -> f }
-        ch_ablation_variant_significance_l3 = ABLATION.out.variant_significance_per_level.filter { meta, _f -> meta.level == 'L3' }.map { _meta, f -> f }
+        def retrainedLevel = "retrained_${params.default_train_level}"
+        ch_published = ch_published.mix(
+            ABLATION.out.published.map { level, model, rel, src ->
+                separateMainLevel && level == params.default_train_level
+                    ? tuple(retrainedLevel, model, retargetLevel(rel, retrainedLevel), src)
+                    : tuple(level, model, rel, src)
+            }
+        )
     }
 
     //
     // SUBWORKFLOW: Epistasis — audit co-occurrence, validate, power analysis, gene interactions
     //
-    ch_published_epistasis_audit = channel.empty()
-    ch_published_gene_interactions = channel.empty()
-
     if (targetEpistasis) {
         EPISTASIS(
             PREPROCESS.out.preprocessed,
@@ -308,19 +174,18 @@ workflow SIEVE {
         )
         ch_versions = ch_versions.mix(EPISTASIS.out.versions)
         ch_plot_sources = ch_plot_sources.mix(EPISTASIS.out.plot_sources)
-        ch_published_epistasis_audit = EPISTASIS.out.published_explainability_analysis.filter { f ->
-            f.toString().contains('epistasis')
-        }
-        ch_published_gene_interactions = EPISTASIS.out.published_explainability_analysis.filter { f ->
-            f.toString().contains('gene_interaction')
-        }
+        // Each item is a group of files; a group goes to epistasis_audit/ when its paths mention
+        // 'epistasis', to gene_interactions/ when they mention 'gene_interaction'.
+        ch_published = ch_published
+            .mix(EPISTASIS.out.published_explainability_analysis.filter { item -> item.toString().contains('epistasis') }
+                .flatMap { item -> [item].flatten().collect { f -> tuple('L3', 'real', "epistasis/L3/epistasis_audit/${f.name}", f) } })
+            .mix(EPISTASIS.out.published_explainability_analysis.filter { item -> item.toString().contains('gene_interaction') }
+                .flatMap { item -> [item].flatten().collect { f -> tuple('L3', 'real', "epistasis/L3/gene_interactions/${f.name}", f) } })
     }
 
     //
     // SUBWORKFLOW: Validation — validate discoveries and collect plots
     //
-    ch_published_validation = channel.empty()
-
     if (targetValidation || targetPlots) {
         VALIDATION(
             ch_selection_meta,
@@ -331,8 +196,12 @@ workflow SIEVE {
             ch_plot_sources
         )
         ch_versions = ch_versions.mix(VALIDATION.out.versions)
-        ch_published_validation = VALIDATION.out.published_explainability_analysis
-            .mix(VALIDATION.out.published_plots)
+        ch_published = ch_published.mix(
+            VALIDATION.out.published_explainability_analysis
+                .mix(VALIDATION.out.published_plots)
+                .flatten()
+                .map { f -> tuple('-', '-', "validation/${f.name}", f) }
+        )
     }
 
     softwareVersionsToYAML(ch_versions)
@@ -343,83 +212,37 @@ workflow SIEVE {
         )
         .set { ch_collated_versions }
 
-    ch_published_sex_map = PREPROCESS.out.sex_map.map { _meta, sex_map_file ->
-        sex_map_file
+    ch_published = ch_published
+        .mix(PREPROCESS.out.sex_map.map { _meta, sex_map_file -> tuple('-', '-', "data/${sex_map_file.name}", sex_map_file) })
+        .mix(PREPROCESS.out.preprocessed.map { _meta, preprocessed_file -> tuple('-', '-', "data/${preprocessed_file.name}", preprocessed_file) })
+        .mix(PREPROCESS.out.pc_map.map { _meta, pc_map_file -> tuple('-', '-', "data/${pc_map_file.name}", pc_map_file) })
+        .mix(PREPROCESS.out.pca_outputs.flatten().map { f -> tuple('-', '-', "data/pca/${f.name}", f) })
+
+    // Only task outputs are published: a file supplied by the user (a checkpoint, a PC table)
+    // lies outside the work directory and is not copied to the results.
+    def workDirPath = workflow.workDir
+    ch_published = ch_published.filter { _level, _model, _rel, src ->
+        src.toUriString().startsWith(workDirPath.toUriString() + '/')
     }
 
-    ch_published_preprocessed = PREPROCESS.out.preprocessed.map { _meta, preprocessed_file ->
-        preprocessed_file
-    }
-
-    ch_published_pc_map = PREPROCESS.out.pc_map.map { _meta, pc_map_file -> pc_map_file }
+    // pipeline_info/manifest.tsv: one row per published file, with the task that wrote it
+    def cohortId = cohortMeta.id
+    ch_manifest = ch_published
+        .flatMap { level, model, rel, src ->
+            manifestRows(cohortId, level, model, "${cohortId}/${rel}", src, workDirPath)
+        }
+        .collectFile(
+            name: 'manifest.tsv',
+            seed: manifestHeader(),
+            newLine: true,
+            sort: { row -> row.tokenize('\t')[3] }
+        )
 
     emit:
-    sex_map                             = ch_published_sex_map
-    pc_map                              = ch_published_pc_map
-    pca_outputs                         = PREPROCESS.out.pca_outputs
-    co2_emissions                       = ch_published_co2
-    null_dataset                        = ch_published_null_dataset
-    preprocessed_dataset                = ch_published_preprocessed
-    real_training                       = ch_published_best_model
-    real_cv_folds                       = ch_published_cv_folds
-    real_attributions                   = ch_published_explainability_best
-    null_training_l3                    = ch_published_null_model
-    null_attributions_l3                = ch_published_null_attributions
-    null_comparison_l3                  = ch_published_null_comparison
-    null_comparison_corrected_l3        = ch_published_null_comparison_corrected
-    bootstrap_calibration_l3            = ch_published_bootstrap_calibration
-    gene_list_delta                     = ch_published_gene_list_delta
-    gene_list_zattr                     = ch_published_gene_list_zattr
-    variant_significance                = ch_published_variant_significance
-    ablation_training_l0                = ch_ablation_training_l0
-    ablation_training_l1                = ch_ablation_training_l1
-    ablation_training_l2                = ch_ablation_training_l2
-    ablation_training_l3                = ch_ablation_training_l3
-    ablation_attributions_l0            = ch_ablation_attributions_l0
-    ablation_attributions_l1            = ch_ablation_attributions_l1
-    ablation_attributions_l2            = ch_ablation_attributions_l2
-    ablation_attributions_l3            = ch_ablation_attributions_l3
-    ablation_null_training_l0           = ch_ablation_null_training_l0
-    ablation_null_training_l1           = ch_ablation_null_training_l1
-    ablation_null_training_l2           = ch_ablation_null_training_l2
-    ablation_null_training_l3           = ch_ablation_null_training_l3
-    ablation_null_attributions_l0       = ch_ablation_null_attributions_l0
-    ablation_null_attributions_l1       = ch_ablation_null_attributions_l1
-    ablation_null_attributions_l2       = ch_ablation_null_attributions_l2
-    ablation_null_attributions_l3       = ch_ablation_null_attributions_l3
-    ablation_comparison_l0              = ch_ablation_comparison_l0
-    ablation_comparison_l1              = ch_ablation_comparison_l1
-    ablation_comparison_l2              = ch_ablation_comparison_l2
-    ablation_comparison_l3              = ch_ablation_comparison_l3
-    ablation_comparison_corrected_l0    = ch_ablation_comparison_corrected_l0
-    ablation_comparison_corrected_l1    = ch_ablation_comparison_corrected_l1
-    ablation_comparison_corrected_l2    = ch_ablation_comparison_corrected_l2
-    ablation_comparison_corrected_l3    = ch_ablation_comparison_corrected_l3
-    ablation_bootstrap_l0               = ch_ablation_bootstrap_l0
-    ablation_bootstrap_l1               = ch_ablation_bootstrap_l1
-    ablation_bootstrap_l2               = ch_ablation_bootstrap_l2
-    ablation_bootstrap_l3               = ch_ablation_bootstrap_l3
-    ablation_gene_delta_l0              = ch_ablation_gene_delta_l0
-    ablation_gene_delta_l1              = ch_ablation_gene_delta_l1
-    ablation_gene_delta_l2              = ch_ablation_gene_delta_l2
-    ablation_gene_delta_l3              = ch_ablation_gene_delta_l3
-    ablation_gene_zattr_l0              = ch_ablation_gene_zattr_l0
-    ablation_gene_zattr_l1              = ch_ablation_gene_zattr_l1
-    ablation_gene_zattr_l2              = ch_ablation_gene_zattr_l2
-    ablation_gene_zattr_l3              = ch_ablation_gene_zattr_l3
-    ablation_variant_significance_l0    = ch_ablation_variant_significance_l0
-    ablation_variant_significance_l1    = ch_ablation_variant_significance_l1
-    ablation_variant_significance_l2    = ch_ablation_variant_significance_l2
-    ablation_variant_significance_l3    = ch_ablation_variant_significance_l3
-    ablation_retrained_main_level       = ch_ablation_retrained_main_level
-    ablation_comparison_summary         = ch_published_ablation_summary
-    ablation_ranking_delta              = ch_published_ablation_ranking_delta
-    ablation_ranking_zattr              = ch_published_ablation_ranking_zattr
-    epistasis_audit                     = ch_published_epistasis_audit
-    gene_interactions                   = ch_published_gene_interactions
-    validation                          = ch_published_validation
-    pipeline_versions                   = ch_collated_versions
-    versions                            = ch_versions
+    published         = ch_published         // channel: [ val(level), val(model), val(path under the cohort folder), path(file or dir) ]
+    manifest          = ch_manifest          // channel: path(manifest.tsv)
+    pipeline_versions = ch_collated_versions
+    versions          = ch_versions
 }
 
 /*

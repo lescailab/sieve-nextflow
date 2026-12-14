@@ -3,6 +3,17 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.4.3 - 2026-12-14
+
+### `Changed`
+
+- Results are published per annotation level: `ablation/<level>/`, `training_histories/<level>/`, `raw_attributions/<level>/` and `co2_consumption/<level>/`, with the main analysis as level `default_train_level`. The folders `real_experiments/`, `null_baselines/`, `attribution_comparison/`, `discovery/` and `co2/` are no longer written.
+
+### `Added`
+
+- The bootstrap gene statistics and summary (`bootstrap_gene_stats.csv`, `bootstrap_summary.yaml`) are published for every level, as are the training history of every model and of every cross-validation fold.
+- `pipeline_info/manifest.tsv` lists each published file with its producing process, task hash, size and CRC32C checksum.
+
 ## v1.4.2 - 2026-12-12
 
 ### `Changed`

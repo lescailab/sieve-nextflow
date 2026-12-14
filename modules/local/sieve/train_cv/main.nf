@@ -101,6 +101,7 @@ fold: \${i}
 EOF_FOLD_CONFIG
 
         touch "\${fold_dir}/best_model.pt"
+        printf 'history:\n  val_auc: [\${auc}]\n' > "\${fold_dir}/training_history.yaml"
     done
 
     cat <<EOF_CV_RESULTS > cv_results.yaml

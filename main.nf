@@ -32,71 +32,9 @@ workflow NFCORE_SIEVE {
     SIEVE()
 
     emit:
-    sex_map                          = SIEVE.out.sex_map
-    pc_map                           = SIEVE.out.pc_map
-    pca_outputs                      = SIEVE.out.pca_outputs
-    co2_emissions                    = SIEVE.out.co2_emissions
-    null_dataset                     = SIEVE.out.null_dataset
-    preprocessed_dataset             = SIEVE.out.preprocessed_dataset
-    real_training                    = SIEVE.out.real_training
-    real_cv_folds                    = SIEVE.out.real_cv_folds
-    real_attributions                = SIEVE.out.real_attributions
-    null_training_l3                 = SIEVE.out.null_training_l3
-    null_attributions_l3             = SIEVE.out.null_attributions_l3
-    null_comparison_l3               = SIEVE.out.null_comparison_l3
-    null_comparison_corrected_l3     = SIEVE.out.null_comparison_corrected_l3
-    bootstrap_calibration_l3         = SIEVE.out.bootstrap_calibration_l3
-    gene_list_delta                  = SIEVE.out.gene_list_delta
-    gene_list_zattr                  = SIEVE.out.gene_list_zattr
-    variant_significance             = SIEVE.out.variant_significance
-    ablation_training_l0             = SIEVE.out.ablation_training_l0
-    ablation_training_l1             = SIEVE.out.ablation_training_l1
-    ablation_training_l2             = SIEVE.out.ablation_training_l2
-    ablation_training_l3             = SIEVE.out.ablation_training_l3
-    ablation_attributions_l0         = SIEVE.out.ablation_attributions_l0
-    ablation_attributions_l1         = SIEVE.out.ablation_attributions_l1
-    ablation_attributions_l2         = SIEVE.out.ablation_attributions_l2
-    ablation_attributions_l3         = SIEVE.out.ablation_attributions_l3
-    ablation_null_training_l0        = SIEVE.out.ablation_null_training_l0
-    ablation_null_training_l1        = SIEVE.out.ablation_null_training_l1
-    ablation_null_training_l2        = SIEVE.out.ablation_null_training_l2
-    ablation_null_training_l3        = SIEVE.out.ablation_null_training_l3
-    ablation_null_attributions_l0    = SIEVE.out.ablation_null_attributions_l0
-    ablation_null_attributions_l1    = SIEVE.out.ablation_null_attributions_l1
-    ablation_null_attributions_l2    = SIEVE.out.ablation_null_attributions_l2
-    ablation_null_attributions_l3    = SIEVE.out.ablation_null_attributions_l3
-    ablation_comparison_l0           = SIEVE.out.ablation_comparison_l0
-    ablation_comparison_l1           = SIEVE.out.ablation_comparison_l1
-    ablation_comparison_l2           = SIEVE.out.ablation_comparison_l2
-    ablation_comparison_l3           = SIEVE.out.ablation_comparison_l3
-    ablation_comparison_corrected_l0 = SIEVE.out.ablation_comparison_corrected_l0
-    ablation_comparison_corrected_l1 = SIEVE.out.ablation_comparison_corrected_l1
-    ablation_comparison_corrected_l2 = SIEVE.out.ablation_comparison_corrected_l2
-    ablation_comparison_corrected_l3 = SIEVE.out.ablation_comparison_corrected_l3
-    ablation_bootstrap_l0            = SIEVE.out.ablation_bootstrap_l0
-    ablation_bootstrap_l1            = SIEVE.out.ablation_bootstrap_l1
-    ablation_bootstrap_l2            = SIEVE.out.ablation_bootstrap_l2
-    ablation_bootstrap_l3            = SIEVE.out.ablation_bootstrap_l3
-    ablation_gene_delta_l0           = SIEVE.out.ablation_gene_delta_l0
-    ablation_gene_delta_l1           = SIEVE.out.ablation_gene_delta_l1
-    ablation_gene_delta_l2           = SIEVE.out.ablation_gene_delta_l2
-    ablation_gene_delta_l3           = SIEVE.out.ablation_gene_delta_l3
-    ablation_gene_zattr_l0           = SIEVE.out.ablation_gene_zattr_l0
-    ablation_gene_zattr_l1           = SIEVE.out.ablation_gene_zattr_l1
-    ablation_gene_zattr_l2           = SIEVE.out.ablation_gene_zattr_l2
-    ablation_gene_zattr_l3           = SIEVE.out.ablation_gene_zattr_l3
-    ablation_variant_significance_l0 = SIEVE.out.ablation_variant_significance_l0
-    ablation_variant_significance_l1 = SIEVE.out.ablation_variant_significance_l1
-    ablation_variant_significance_l2 = SIEVE.out.ablation_variant_significance_l2
-    ablation_variant_significance_l3 = SIEVE.out.ablation_variant_significance_l3
-    ablation_retrained_main_level    = SIEVE.out.ablation_retrained_main_level
-    ablation_comparison_summary      = SIEVE.out.ablation_comparison_summary
-    ablation_ranking_delta           = SIEVE.out.ablation_ranking_delta
-    ablation_ranking_zattr           = SIEVE.out.ablation_ranking_zattr
-    epistasis_audit                  = SIEVE.out.epistasis_audit
-    gene_interactions                = SIEVE.out.gene_interactions
-    validation                       = SIEVE.out.validation
-    pipeline_versions                = SIEVE.out.pipeline_versions
+    published         = SIEVE.out.published
+    manifest          = SIEVE.out.manifest
+    pipeline_versions = SIEVE.out.pipeline_versions
 }
 
 /*
@@ -164,150 +102,21 @@ workflow {
     )
 
     publish:
-    sex_map                          = NFCORE_SIEVE.out.sex_map
-    pc_map                           = NFCORE_SIEVE.out.pc_map
-    pca_outputs                      = NFCORE_SIEVE.out.pca_outputs
-    co2_emissions                    = NFCORE_SIEVE.out.co2_emissions
-    null_dataset                     = NFCORE_SIEVE.out.null_dataset
-    preprocessed_dataset             = NFCORE_SIEVE.out.preprocessed_dataset
-    real_training                    = NFCORE_SIEVE.out.real_training
-    real_cv_folds                    = NFCORE_SIEVE.out.real_cv_folds
-    real_attributions                = NFCORE_SIEVE.out.real_attributions
-    null_training_l3                 = NFCORE_SIEVE.out.null_training_l3
-    null_attributions_l3             = NFCORE_SIEVE.out.null_attributions_l3
-    null_comparison_l3               = NFCORE_SIEVE.out.null_comparison_l3
-    null_comparison_corrected_l3     = NFCORE_SIEVE.out.null_comparison_corrected_l3
-    bootstrap_calibration_l3         = NFCORE_SIEVE.out.bootstrap_calibration_l3
-    gene_list_delta                  = NFCORE_SIEVE.out.gene_list_delta
-    gene_list_zattr                  = NFCORE_SIEVE.out.gene_list_zattr
-    variant_significance             = NFCORE_SIEVE.out.variant_significance
-    ablation_training_l0             = NFCORE_SIEVE.out.ablation_training_l0
-    ablation_training_l1             = NFCORE_SIEVE.out.ablation_training_l1
-    ablation_training_l2             = NFCORE_SIEVE.out.ablation_training_l2
-    ablation_training_l3             = NFCORE_SIEVE.out.ablation_training_l3
-    ablation_attributions_l0         = NFCORE_SIEVE.out.ablation_attributions_l0
-    ablation_attributions_l1         = NFCORE_SIEVE.out.ablation_attributions_l1
-    ablation_attributions_l2         = NFCORE_SIEVE.out.ablation_attributions_l2
-    ablation_attributions_l3         = NFCORE_SIEVE.out.ablation_attributions_l3
-    ablation_null_training_l0        = NFCORE_SIEVE.out.ablation_null_training_l0
-    ablation_null_training_l1        = NFCORE_SIEVE.out.ablation_null_training_l1
-    ablation_null_training_l2        = NFCORE_SIEVE.out.ablation_null_training_l2
-    ablation_null_training_l3        = NFCORE_SIEVE.out.ablation_null_training_l3
-    ablation_null_attributions_l0    = NFCORE_SIEVE.out.ablation_null_attributions_l0
-    ablation_null_attributions_l1    = NFCORE_SIEVE.out.ablation_null_attributions_l1
-    ablation_null_attributions_l2    = NFCORE_SIEVE.out.ablation_null_attributions_l2
-    ablation_null_attributions_l3    = NFCORE_SIEVE.out.ablation_null_attributions_l3
-    ablation_comparison_l0           = NFCORE_SIEVE.out.ablation_comparison_l0
-    ablation_comparison_l1           = NFCORE_SIEVE.out.ablation_comparison_l1
-    ablation_comparison_l2           = NFCORE_SIEVE.out.ablation_comparison_l2
-    ablation_comparison_l3           = NFCORE_SIEVE.out.ablation_comparison_l3
-    ablation_comparison_corrected_l0 = NFCORE_SIEVE.out.ablation_comparison_corrected_l0
-    ablation_comparison_corrected_l1 = NFCORE_SIEVE.out.ablation_comparison_corrected_l1
-    ablation_comparison_corrected_l2 = NFCORE_SIEVE.out.ablation_comparison_corrected_l2
-    ablation_comparison_corrected_l3 = NFCORE_SIEVE.out.ablation_comparison_corrected_l3
-    ablation_bootstrap_l0            = NFCORE_SIEVE.out.ablation_bootstrap_l0
-    ablation_bootstrap_l1            = NFCORE_SIEVE.out.ablation_bootstrap_l1
-    ablation_bootstrap_l2            = NFCORE_SIEVE.out.ablation_bootstrap_l2
-    ablation_bootstrap_l3            = NFCORE_SIEVE.out.ablation_bootstrap_l3
-    ablation_gene_delta_l0           = NFCORE_SIEVE.out.ablation_gene_delta_l0
-    ablation_gene_delta_l1           = NFCORE_SIEVE.out.ablation_gene_delta_l1
-    ablation_gene_delta_l2           = NFCORE_SIEVE.out.ablation_gene_delta_l2
-    ablation_gene_delta_l3           = NFCORE_SIEVE.out.ablation_gene_delta_l3
-    ablation_gene_zattr_l0           = NFCORE_SIEVE.out.ablation_gene_zattr_l0
-    ablation_gene_zattr_l1           = NFCORE_SIEVE.out.ablation_gene_zattr_l1
-    ablation_gene_zattr_l2           = NFCORE_SIEVE.out.ablation_gene_zattr_l2
-    ablation_gene_zattr_l3           = NFCORE_SIEVE.out.ablation_gene_zattr_l3
-    ablation_variant_significance_l0 = NFCORE_SIEVE.out.ablation_variant_significance_l0
-    ablation_variant_significance_l1 = NFCORE_SIEVE.out.ablation_variant_significance_l1
-    ablation_variant_significance_l2 = NFCORE_SIEVE.out.ablation_variant_significance_l2
-    ablation_variant_significance_l3 = NFCORE_SIEVE.out.ablation_variant_significance_l3
-    ablation_retrained_main_level    = NFCORE_SIEVE.out.ablation_retrained_main_level
-    ablation_comparison_summary      = NFCORE_SIEVE.out.ablation_comparison_summary
-    ablation_ranking_delta           = NFCORE_SIEVE.out.ablation_ranking_delta
-    ablation_ranking_zattr           = NFCORE_SIEVE.out.ablation_ranking_zattr
-    epistasis_audit                  = NFCORE_SIEVE.out.epistasis_audit
-    gene_interactions                = NFCORE_SIEVE.out.gene_interactions
-    validation                       = NFCORE_SIEVE.out.validation
-    pipeline_versions                = NFCORE_SIEVE.out.pipeline_versions
+    results           = NFCORE_SIEVE.out.published
+    manifest          = NFCORE_SIEVE.out.manifest
+    pipeline_versions = NFCORE_SIEVE.out.pipeline_versions
 }
 
+//
+// Published layout, per cohort under <outdir>/<cohort_id>/. Each item carries its own path
+// (see docs/output.md): data/, ablation/<level>/, ablation/comparison_levels/,
+// training_histories/<level>/, raw_attributions/<level>/, co2_consumption/<level>/,
+// epistasis/L3/, validation/. pipeline_info/manifest.tsv lists every published file.
+//
 output {
-    sex_map                          { path "${params.cohort_id}/data" }
-    pc_map                           { path "${params.cohort_id}/data" }
-    pca_outputs                      { path "${params.cohort_id}/data/pca" }
-    co2_emissions                    { path "${params.cohort_id}/co2" }
-    null_dataset                     { path "${params.cohort_id}/null_baselines/L3/null_dataset" }
-    preprocessed_dataset             { path "${params.cohort_id}/data" }
-
-    real_training                    { path "${params.cohort_id}/real_experiments/${params.default_train_level}/training" }
-    real_cv_folds                    { path "${params.cohort_id}/real_experiments/${params.default_train_level}/cross_fold" }
-    real_attributions                { path "${params.cohort_id}/real_experiments/${params.default_train_level}/attributions" }
-
-    null_training_l3                 { path "${params.cohort_id}/null_baselines/${params.default_train_level}/training" }
-    null_attributions_l3             { path "${params.cohort_id}/null_baselines/${params.default_train_level}/attributions" }
-    null_comparison_l3               { path "${params.cohort_id}/attribution_comparison/${params.default_train_level}" }
-    null_comparison_corrected_l3     { path "${params.cohort_id}/attribution_comparison/${params.default_train_level}" }
-    bootstrap_calibration_l3         { path "${params.cohort_id}/attribution_comparison/${params.default_train_level}" }
-
-    gene_list_delta                  { path "${params.cohort_id}/discovery" }
-    gene_list_zattr                  { path "${params.cohort_id}/discovery" }
-    variant_significance             { path "${params.cohort_id}/discovery" }
-
-    ablation_training_l0             { path "${params.cohort_id}/real_experiments/L0/training" }
-    ablation_training_l1             { path "${params.cohort_id}/real_experiments/L1/training" }
-    ablation_training_l2             { path "${params.cohort_id}/real_experiments/L2/training" }
-    ablation_training_l3             { path "${params.cohort_id}/real_experiments/L3/training" }
-    ablation_attributions_l0         { path "${params.cohort_id}/real_experiments/L0/attributions" }
-    ablation_attributions_l1         { path "${params.cohort_id}/real_experiments/L1/attributions" }
-    ablation_attributions_l2         { path "${params.cohort_id}/real_experiments/L2/attributions" }
-    ablation_attributions_l3         { path "${params.cohort_id}/real_experiments/L3/attributions" }
-
-    ablation_null_training_l0        { path "${params.cohort_id}/null_baselines/L0/training" }
-    ablation_null_training_l1        { path "${params.cohort_id}/null_baselines/L1/training" }
-    ablation_null_training_l2        { path "${params.cohort_id}/null_baselines/L2/training" }
-    ablation_null_training_l3        { path "${params.cohort_id}/null_baselines/L3/training" }
-    ablation_null_attributions_l0    { path "${params.cohort_id}/null_baselines/L0/attributions" }
-    ablation_null_attributions_l1    { path "${params.cohort_id}/null_baselines/L1/attributions" }
-    ablation_null_attributions_l2    { path "${params.cohort_id}/null_baselines/L2/attributions" }
-    ablation_null_attributions_l3    { path "${params.cohort_id}/null_baselines/L3/attributions" }
-
-    ablation_comparison_l0           { path "${params.cohort_id}/attribution_comparison/L0" }
-    ablation_comparison_l1           { path "${params.cohort_id}/attribution_comparison/L1" }
-    ablation_comparison_l2           { path "${params.cohort_id}/attribution_comparison/L2" }
-    ablation_comparison_l3           { path "${params.cohort_id}/attribution_comparison/L3" }
-    ablation_comparison_corrected_l0 { path "${params.cohort_id}/attribution_comparison/L0" }
-    ablation_comparison_corrected_l1 { path "${params.cohort_id}/attribution_comparison/L1" }
-    ablation_comparison_corrected_l2 { path "${params.cohort_id}/attribution_comparison/L2" }
-    ablation_comparison_corrected_l3 { path "${params.cohort_id}/attribution_comparison/L3" }
-    ablation_bootstrap_l0            { path "${params.cohort_id}/attribution_comparison/L0" }
-    ablation_bootstrap_l1            { path "${params.cohort_id}/attribution_comparison/L1" }
-    ablation_bootstrap_l2            { path "${params.cohort_id}/attribution_comparison/L2" }
-    ablation_bootstrap_l3            { path "${params.cohort_id}/attribution_comparison/L3" }
-
-    ablation_gene_delta_l0           { path "${params.cohort_id}/ablation/gene_significance_rankings_delta/L0" }
-    ablation_gene_delta_l1           { path "${params.cohort_id}/ablation/gene_significance_rankings_delta/L1" }
-    ablation_gene_delta_l2           { path "${params.cohort_id}/ablation/gene_significance_rankings_delta/L2" }
-    ablation_gene_delta_l3           { path "${params.cohort_id}/ablation/gene_significance_rankings_delta/L3" }
-    ablation_gene_zattr_l0           { path "${params.cohort_id}/ablation/gene_significance_rankings_zattr/L0" }
-    ablation_gene_zattr_l1           { path "${params.cohort_id}/ablation/gene_significance_rankings_zattr/L1" }
-    ablation_gene_zattr_l2           { path "${params.cohort_id}/ablation/gene_significance_rankings_zattr/L2" }
-    ablation_gene_zattr_l3           { path "${params.cohort_id}/ablation/gene_significance_rankings_zattr/L3" }
-    ablation_variant_significance_l0 { path "${params.cohort_id}/ablation/variants_significance_rankings/L0" }
-    ablation_variant_significance_l1 { path "${params.cohort_id}/ablation/variants_significance_rankings/L1" }
-    ablation_variant_significance_l2 { path "${params.cohort_id}/ablation/variants_significance_rankings/L2" }
-    ablation_variant_significance_l3 { path "${params.cohort_id}/ablation/variants_significance_rankings/L3" }
-    ablation_retrained_main_level    { path { subdir, f -> f >> "${params.cohort_id}/ablation/retrained_${params.default_train_level}/${subdir}/" } }
-
-    ablation_comparison_summary      { path "${params.cohort_id}/ablation/comparison_levels" }
-    ablation_ranking_delta           { path "${params.cohort_id}/ablation/comparison_levels/delta_rank" }
-    ablation_ranking_zattr           { path "${params.cohort_id}/ablation/comparison_levels/z_attribution" }
-
-    epistasis_audit                  { path "${params.cohort_id}/epistasis/L3/epistasis_audit" }
-    gene_interactions                { path "${params.cohort_id}/epistasis/L3/gene_interactions" }
-
-    validation                       { path "${params.cohort_id}/validation" }
-
-    pipeline_versions                { path "pipeline_info" }
+    results           { path { _level, _model, rel, src -> src >> "${params.cohort_id}/${rel}" } }
+    manifest          { path 'pipeline_info' }
+    pipeline_versions { path 'pipeline_info' }
 }
 
 /*

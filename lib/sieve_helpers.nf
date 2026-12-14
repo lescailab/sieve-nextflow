@@ -734,3 +734,72 @@ def checkComparisonLevels(items, String step) {
     }
     return items
 }
+
+//
+// Published layout and pipeline_info/manifest.tsv
+//
+// Every published item is [level, model, path under the cohort folder, source], where source
+// is a file or directory in the work directory of the task that wrote it.
+//
+
+// Items for one trained model at one level: model files in ablation/<level>/<model>/, its
+// results again beside the training history in training_histories/<level>/<model>/.
+def trainingPublishItems(String level, String model, results, config, checkpoint) {
+    return [
+        tuple(level, model, "ablation/${level}/${model}/results.yaml", results),
+        tuple(level, model, "ablation/${level}/${model}/config.yaml", config),
+        tuple(level, model, "ablation/${level}/${model}/best_model.pt", checkpoint),
+        tuple(level, model, "training_histories/${level}/${model}/results.yaml", results)
+    ]
+}
+
+// Moves an item published under <section>/<level>/... to <section>/<newLevel>/...
+def retargetLevel(String relPath, String newLevel) {
+    def parts = relPath.tokenize('/')
+    return parts.size() < 2 ? relPath : ([parts[0], newLevel] + parts.drop(2)).join('/')
+}
+
+def manifestHeader() {
+    return ['cohort', 'level', 'model', 'path', 'process', 'task_hash', 'size', 'crc32c'].join('\t')
+}
+
+// CRC32C of a file, as 8 lowercase hexadecimal digits
+def crc32c(java.nio.file.Path file) {
+    def crc = new java.util.zip.CRC32C()
+    file.withInputStream { input ->
+        input.eachByte(1 << 20) { buffer, n -> crc.update(buffer, 0, n) }
+    }
+    return String.format('%08x', crc.getValue())
+}
+
+// Producing task of a work-directory path: the nearest parent holding .command.run, up to the
+// work directory. Its process name, from the '### name:' line without the task tag, and its
+// two-level work directory name (the task hash). Paths outside a task directory give '-'.
+def taskOrigin(java.nio.file.Path dir, java.nio.file.Path workDir) {
+    if (dir == null || dir == workDir || dir.nameCount == 0) {
+        return [process: '-', hash: '-']
+    }
+    def commandRun = dir.resolve('.command.run')
+    if (!java.nio.file.Files.exists(commandRun)) {
+        return taskOrigin(dir.parent, workDir)
+    }
+    def nameLine = commandRun.readLines().find { line -> line.startsWith('### name:') }
+    def process = nameLine ? nameLine.substring('### name:'.length()).trim().replaceAll(/^'|'$/, '').replaceAll(/ \(.*\)$/, '') : '-'
+    return [process: process, hash: "${dir.parent.fileName}/${dir.fileName}".toString()]
+}
+
+// Manifest rows for one published item; a directory gives one row per file it contains
+def manifestRows(String cohort, String level, String model, String relPath, java.nio.file.Path source, java.nio.file.Path workDir) {
+    def origin = taskOrigin(source.parent, workDir)
+    def isDir = java.nio.file.Files.isDirectory(source)
+    def files = []
+    if (isDir) {
+        source.eachFileRecurse(groovy.io.FileType.FILES) { f -> files << f }
+    } else {
+        files << source
+    }
+    return files.sort().collect { f ->
+        def published = isDir ? "${relPath}/${source.relativize(f)}" : relPath
+        [cohort, level, model, published, origin.process, origin.hash, java.nio.file.Files.size(f), crc32c(f)].join('\t')
+    }
+}

@@ -8,6 +8,16 @@ on:
     types: [published]
 
 jobs:
+  module-outputs:
+    # Every module output other than versions must be read by a workflow or subworkflow,
+    # so that no output stays in the work directory unpublished.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+
+      - name: Check that every module output is consumed or published
+        run: python3 .github/scripts/check_module_emits.py
+
   pre-commit:
     # Skip in the lescailab fork: this pipeline pins an older Nextflow that the
     # latest nf-core pre-commit hooks treat as out-of-spec. Run only in upstream nf-core.

@@ -1,0 +1,130 @@
+// Published layout under <outdir>/<cohort_id>/ and pipeline_info/manifest.tsv.
+// The manifest lists every published file once; a path listed twice means two outputs
+// wrote the same file and one overwrote the other.
+
+// Rows of manifest.tsv as maps keyed by the header columns
+def readManifest = { String outputDir ->
+    def lines = new File("$outputDir/pipeline_info/manifest.tsv").readLines().findAll { it }
+    def header = lines[0].split('\t') as List
+    [header, lines.drop(1).collect { line -> [header, line.split('\t', -1) as List].transpose().collectEntries() }]
+}
+
+// Every regular file under the cohort folder, relative to the output directory
+def publishedFiles = { String outputDir ->
+    def root = new File(outputDir)
+    def files = []
+    new File("$outputDir/cohort").eachFileRecurse(groovy.io.FileType.FILES) { f -> files << root.toPath().relativize(f.toPath()).toString() }
+    files
+}
+
+// Manifest and published tree agree, and no path is published twice
+def manifestChecks = { String outputDir ->
+    def (header, rows) = readManifest(outputDir)
+    def paths = rows.collect { it.path }
+    def files = publishedFiles(outputDir)
+    [
+        { assert header == ['cohort', 'level', 'model', 'path', 'process', 'task_hash', 'size', 'crc32c'] },
+        { assert paths.size() == paths.toSet().size() : "published twice: ${paths.countBy { it }.findAll { it.value > 1 }.keySet()}" },
+        { assert paths.toSet() == files.toSet() : "only in manifest: ${paths - files}; only on disk: ${files - paths}" },
+        { assert rows.every { new File("$outputDir/${it.path}").length() == (it.size as long) } },
+        { assert rows.every { it.crc32c ==~ /[0-9a-f]{8}/ } },
+        { assert rows.every { it.process.startsWith('NFCORE_SIEVE:SIEVE:') && it.task_hash ==~ /[0-9a-f]{2}\/[0-9a-f]{30}/ } }
+    ]
+}
+
+nextflow_pipeline {
+
+    name "Published layout and manifest"
+    script "../main.nf"
+    tag "pipeline"
+    tag "publish_layout"
+
+    test("default run: every file of the layout, manifest consistent - stub run") {
+
+        config "../conf/test.config"
+        options "-stub-run"
+
+        when {
+            params {
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            def out = "$outputDir/cohort"
+            def levels = ['L0', 'L1', 'L2', 'L3']
+            def models = ['real', 'null']
+            def expected = []
+            expected += ['data/sample_sex.tsv', 'data/preprocessed.pt', 'data/null_dataset/null_creation.log', 'data/null_dataset/preprocessed_NULL.pt']
+            levels.each { level ->
+                expected += ['calibrated_rankings.csv', 'bootstrap_gene_stats.csv', 'bootstrap_summary.yaml'].collect { "ablation/$level/$it" }
+                expected += ['comparison_summary.yaml', 'comparison_output/comparison_summary.yaml', 'comparison_output/variant_rankings_with_significance.csv',
+                             'corrected/corrected_variant_rankings.csv', 'corrected/corrected_gene_rankings.csv'].collect { "ablation/$level/comparison/$it" }
+                expected += ['gene_list_by_delta_rank.tsv', 'gene_list_by_z_attribution.tsv', 'variant_significance_rankings.csv'].collect { "ablation/$level/gene_lists/$it" }
+                expected += ['config.yaml', 'best_model.pt'].collectMany { f -> models.collect { m -> "ablation/$level/$m/$f" } }
+                expected += ['sieve_variant_rankings.csv', 'sieve_gene_rankings.csv', 'sieve_interactions.csv', 'attributions.npz'].collectMany { f -> models.collect { m -> "raw_attributions/$level/$m/$f" } }
+                expected += models.collect { m -> "co2_consumption/$level/$m/emissions.csv" } + models.collect { m -> "co2_consumption/$level/$m/explain_emissions.csv" }
+                expected += ["training_histories/$level/null/training_history.yaml", "training_histories/$level/null/results.yaml", "training_histories/$level/real/training_history.yaml"]
+                expected << "ablation/$level/null/results.yaml"
+            }
+            // Levels the ablation trains: results.yaml; the main level (best CV fold): fold_info.yaml
+            ['L0', 'L1', 'L2'].each { level -> expected += ["ablation/$level/real/results.yaml", "training_histories/$level/real/results.yaml"] }
+            expected += ['ablation/L3/real/fold_info.yaml', 'ablation/L3/real/cv_folds_summary.tsv', 'training_histories/L3/real/fold_info.yaml']
+            expected << 'training_histories/L3/real_cv/cv_results.yaml'
+            (1..5).each { i -> expected += ['training_history.yaml', 'fold_info.yaml', 'config.yaml', 'best_model.pt'].collect { "training_histories/L3/real_cv/fold_$i/$it" } }
+            expected += ['ablation_summary.tsv', 'ablation_summary.yaml'].collect { "ablation/comparison_levels/$it" }
+            expected += ['delta_rank', 'z_attribution'].collectMany { d -> ['ablation_jaccard_matrix.tsv', 'level_specific_variants.tsv', 'ablation_comparison_plot.png'].collect { "ablation/comparison_levels/$d/$it" } }
+            expected += ['co2_consumption/grid_search/grid_001_emissions.csv', 'epistasis/L3/epistasis_audit/epistasis_validation.csv', 'epistasis/L3/gene_interactions/gene_pair_interactions.csv',
+                         'validation/validation_report.yaml', 'validation/plots_manifest.tsv']
+
+            def missing = expected.findAll { !new File("$out/$it").exists() }
+            def bestFold = new File("$out/ablation/L3/real/cv_folds_summary.tsv").readLines()[1].split('\t')[0]
+            def rows = readManifest(outputDir as String)[1]
+            assertAll(
+                [
+                    { assert workflow.success },
+                    { assert missing.isEmpty() : "missing: $missing" },
+                    // Folders of the 1.4.2 layout are gone
+                    { assert ['real_experiments', 'null_baselines', 'attribution_comparison', 'discovery', 'co2'].every { !new File("$out/$it").exists() } },
+                    // The main level's history is the selected fold's
+                    { assert new File("$out/training_histories/L3/real/training_history.yaml").text == new File("$out/training_histories/L3/real_cv/$bestFold/training_history.yaml").text },
+                    // Main analysis at L3; bootstrap files from the same task as the calibrated rankings
+                    { assert rows.find { it.path == 'cohort/ablation/L3/real/best_model.pt' }.process.endsWith(':TRAIN_AND_EXPLAIN:SIEVE_SELECT_BEST_CHECKPOINT') },
+                    { assert levels.every { level ->
+                        rows.findAll { it.path in ['calibrated_rankings.csv', 'bootstrap_gene_stats.csv', 'bootstrap_summary.yaml'].collect { f -> "cohort/ablation/$level/$f".toString() } }
+                            .collect { it.task_hash }.unique().size() == 1 } },
+                    { assert rows.findAll { it.path.startsWith('cohort/ablation/L0/real/') }.every { it.level == 'L0' && it.model == 'real' } }
+                ] + manifestChecks(outputDir as String) as Closure[]
+            )
+        }
+    }
+
+    test("ablation trains the main level again: retrained_L3, no file published twice - stub run") {
+
+        config "../conf/test.config"
+        options "-stub-run"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                null_use_best_fold_split = false
+            }
+        }
+
+        then {
+            def out = "$outputDir/cohort"
+            def expected = ['ablation/retrained_L3/real/results.yaml', 'ablation/retrained_L3/null/best_model.pt', 'ablation/retrained_L3/calibrated_rankings.csv',
+                            'ablation/retrained_L3/bootstrap_gene_stats.csv', 'ablation/retrained_L3/bootstrap_summary.yaml', 'ablation/retrained_L3/gene_lists/gene_list_by_delta_rank.tsv',
+                            'raw_attributions/retrained_L3/real/sieve_variant_rankings.csv', 'training_histories/retrained_L3/null/training_history.yaml',
+                            'co2_consumption/retrained_L3/real/emissions.csv',
+                            'ablation/L3/real/fold_info.yaml', 'ablation/L3/null/best_model.pt', 'ablation/L3/gene_lists/gene_list_by_delta_rank.tsv']
+            def missing = expected.findAll { !new File("$out/$it").exists() }
+            assertAll(
+                [
+                    { assert workflow.success },
+                    { assert missing.isEmpty() : "missing: $missing" }
+                ] + manifestChecks(outputDir as String) as Closure[]
+            )
+        }
+    }
+}

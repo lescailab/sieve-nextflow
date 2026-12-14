@@ -60,11 +60,11 @@ nextflow_pipeline {
                 // Both bootstraps read the comparison output of their level
                 { assert tasks.findAll { name, _dir -> name.contains('BOOTSTRAP') }.values().every { new File(it, 'variant_rankings_with_significance.csv').exists() } },
                 // Per-level published outputs, the main level included
-                { assert ['L0', 'L1', 'L2', 'L3'].every { new File("$out/ablation/variants_significance_rankings/$it/variant_significance_rankings.csv").exists() } },
-                { assert ['L0', 'L1', 'L2', 'L3'].every { new File("$out/ablation/gene_significance_rankings_delta/$it/gene_list_by_delta_rank.tsv").exists() } },
+                { assert ['L0', 'L1', 'L2', 'L3'].every { new File("$out/ablation/$it/gene_lists/variant_significance_rankings.csv").exists() } },
+                { assert ['L0', 'L1', 'L2', 'L3'].every { new File("$out/ablation/$it/gene_lists/gene_list_by_delta_rank.tsv").exists() } },
                 { assert ['delta_rank', 'z_attribution'].every { new File("$out/ablation/comparison_levels/$it/ablation_jaccard_matrix.tsv").exists() } },
                 { assert ['delta_rank', 'z_attribution'].every { new File("$out/ablation/comparison_levels/$it/ablation_comparison_plot.png").exists() } },
-                { assert md5(new File("$out/attribution_comparison/L3/calibrated_rankings.csv")) == md5(new File(mainBootstrap, 'calibrated_rankings.csv')) }
+                { assert md5(new File("$out/ablation/L3/calibrated_rankings.csv")) == md5(new File(mainBootstrap, 'calibrated_rankings.csv')) }
             )
         }
     }
@@ -116,8 +116,8 @@ nextflow_pipeline {
                 { assert !taskNames.any { it.contains(':ABLATION:') && (it.contains('ablation_L2') || it.contains('(cohort:L2)')) } },
                 { assert ['L0', 'L1', 'L3'].every { level -> taskNames.any { it.contains(":SIEVE_TRAIN_SINGLE_ABLATION (cohort:ablation_${level}:") } } },
                 { assert new File(summaryTask, 'cv_best_fold_selection_payload/results.yaml').exists() },
-                { assert new File("$out/real_experiments/L2/training").exists() },
-                { assert new File("$out/attribution_comparison/L2/calibrated_rankings.csv").exists() },
+                { assert new File("$out/ablation/L2/real/best_model.pt").exists() },
+                { assert new File("$out/ablation/L2/calibrated_rankings.csv").exists() },
                 { assert !new File("$out/ablation/retrained_L2").exists() }
             )
         }
@@ -173,10 +173,10 @@ nextflow_pipeline {
             assertAll(
                 { assert workflow.success },
                 { assert taskNames.any { it.contains(':SIEVE_TRAIN_SINGLE_ABLATION (cohort:ablation_L3:') } },
-                { assert md5(new File("$out/attribution_comparison/L3/calibrated_rankings.csv")) == md5(new File(mainBootstrap, 'calibrated_rankings.csv')) },
-                { assert md5(new File("$out/ablation/retrained_L3/attribution_comparison/calibrated_rankings.csv")) == md5(new File(ablationBootstrapL3, 'calibrated_rankings.csv')) },
-                { assert ['real_experiments/training', 'real_experiments/attributions', 'null_baselines/training', 'null_baselines/attributions'].every { new File("$out/ablation/retrained_L3/$it").list()?.size() > 0 } },
-                { assert ['L0', 'L1', 'L2', 'L3'].every { new File("$out/ablation/variants_significance_rankings/$it/variant_significance_rankings.csv").exists() } }
+                { assert md5(new File("$out/ablation/L3/calibrated_rankings.csv")) == md5(new File(mainBootstrap, 'calibrated_rankings.csv')) },
+                { assert md5(new File("$out/ablation/retrained_L3/calibrated_rankings.csv")) == md5(new File(ablationBootstrapL3, 'calibrated_rankings.csv')) },
+                { assert ['ablation/retrained_L3/real', 'ablation/retrained_L3/null', 'raw_attributions/retrained_L3/real', 'raw_attributions/retrained_L3/null'].every { new File("$out/$it").list()?.size() > 0 } },
+                { assert ['L0', 'L1', 'L2', 'L3'].every { new File("$out/ablation/$it/gene_lists/variant_significance_rankings.csv").exists() } }
             )
         }
     }
@@ -199,7 +199,7 @@ nextflow_pipeline {
                 { assert workflow.success },
                 { assert taskNames.any { it.contains(':SIEVE_TRAIN_SINGLE_ABLATION (cohort:ablation_L3:') } },
                 { assert taskNames.any { it.contains(':SIEVE_TRAIN_SINGLE_NULL_ABLATION (cohort:null_ablation_L3:') } },
-                { assert new File("$outputDir/cohort/ablation/retrained_L3/attribution_comparison/calibrated_rankings.csv").exists() }
+                { assert new File("$outputDir/cohort/ablation/retrained_L3/calibrated_rankings.csv").exists() }
             )
         }
     }

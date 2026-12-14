@@ -34,30 +34,10 @@ input:
       type: channel
       description: Keyed channel of principal-component tables.
 output:
-  - published_best_model:
+  - published:
       type: channel
-      description: Channel of best-model artifacts selected from CV or provided inputs.
-  - published_cv_folds:
-      type: channel
-      description: Channel of cross-validation fold output directories.
-  - published_explainability_best:
-      type: channel
-      description: Channel of explainability outputs for the best checkpoint.
-  - published_null_model:
-      type: channel
-      description: Channel of published null-model artifacts.
-  - published_null_attributions:
-      type: channel
-      description: Channel of published null explainability outputs.
-  - published_null_comparison:
-      type: channel
-      description: Channel of published null-comparison outputs.
-  - published_null_comparison_corrected:
-      type: channel
-      description: Channel of published chrX-corrected null-comparison outputs.
-  - published_bootstrap_calibration:
-      type: channel
-      description: Channel of published bootstrap calibration ranking outputs.
+      description: "Channel of published items. Structure: [ val(level), val(model),
+        val(path under the cohort folder), path(file or directory) ]"
   - real_rankings:
       type: channel
       description: Channel of explainability ranking tuples from the best checkpoint.
@@ -80,9 +60,6 @@ output:
   - published_co2:
       type: channel
       description: Channel of CodeCarbon emissions files.
-  - published_null_dataset:
-      type: channel
-      description: Channel of null-dataset creation logs and design reports.
   - versions:
       type: channel
       description: Channel of software version entries emitted by nested modules.

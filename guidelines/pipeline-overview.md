@@ -70,13 +70,14 @@ to create per-level real/null training and attribution comparisons.
 
 ## Published output model
 
-The pipeline uses Nextflow workflow outputs rather than per-process `publishDir` blocks. The publish destinations are declared in the `output {}` block of `main.nf`, with paths such as:
+The pipeline uses Nextflow workflow outputs rather than per-process `publishDir` blocks. Each published item carries its destination, a path under `${params.cohort_id}/` such as:
 
 ```text
-${params.cohort_id}/data
-${params.cohort_id}/real_experiments/L3/training
-${params.cohort_id}/attribution_comparison/L3
-pipeline_info
+${params.cohort_id}/data/preprocessed.pt
+${params.cohort_id}/ablation/L3/real/best_model.pt
+${params.cohort_id}/raw_attributions/L3/null
 ```
+
+The `output {}` block of `main.nf` publishes each item at that path, and `pipeline_info/manifest.tsv` lists every published file with the task that wrote it.
 
 This is why the published tree is grouped by `--cohort_id`.

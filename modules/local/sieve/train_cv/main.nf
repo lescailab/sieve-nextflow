@@ -14,8 +14,6 @@ process SIEVE_TRAIN_CV {
     tuple val(meta), path('cv_output/fold_*'), emit: fold_dirs
     tuple val(meta), path('*_emissions.csv'), optional: true, emit: emissions
     path "versions.yml", emit: versions, topic: 'versions'
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def args = task.ext.args ?: ''
@@ -101,6 +99,7 @@ fold: \${i}
 EOF_FOLD_CONFIG
 
         touch "\${fold_dir}/best_model.pt"
+        printf 'history:\n  val_auc: [\${auc}]\n' > "\${fold_dir}/training_history.yaml"
     done
 
     cat <<EOF_CV_RESULTS > cv_results.yaml

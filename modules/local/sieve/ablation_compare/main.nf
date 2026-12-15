@@ -12,8 +12,6 @@ process SIEVE_ABLATION_COMPARE {
     output:
     tuple val(meta), path('ablation_summary.tsv'), path('ablation_summary.yaml'), emit: ablation_summary
     path "versions.yml", emit: versions, topic: 'versions'
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def args = task.ext.args ?: ''

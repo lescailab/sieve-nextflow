@@ -76,7 +76,7 @@ nextflow_pipeline {
                 { assert ablation.every { new File(it, '.command.sh').text.contains('--val-split') } },
                 { assert ablation.every { !new File(it, '.command.sh').text.contains('--split-file') } },
                 { assert headlineNull.every { new File(it, '.command.sh').text.contains('--split-file best_fold_info.yaml') } },
-                { assert new File("$outputDir/cohort/ablation/retrained_L3/real_experiments/training").exists() }
+                { assert new File("$outputDir/cohort/ablation/retrained_L3/real/best_model.pt").exists() }
             )
         }
     }

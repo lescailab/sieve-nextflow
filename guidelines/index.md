@@ -39,7 +39,7 @@ all plot sources      -> plots
 - Entry point: `main.nf`
 - Named workflow: `NFCORE_SIEVE`, which calls `workflows/sieve.nf`
 - Primary workflow: `SIEVE`
-- Minimum Nextflow version in the manifest: `>=25.04.0`
+- Minimum Nextflow version in the manifest: `>=25.10.0`
 - Parameter schema: `nextflow_schema.json`
 - Runtime plugin: `nf-schema@2.5.1`
 - Main config: `nextflow.config`

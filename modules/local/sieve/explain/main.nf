@@ -14,8 +14,6 @@ process SIEVE_EXPLAIN {
     tuple val(meta), path('explain_output'), emit: explain_dir
     tuple val(meta), path('*_emissions.csv'), optional: true, emit: emissions
     path "versions.yml", emit: versions, topic: 'versions'
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def args = task.ext.args ?: ''

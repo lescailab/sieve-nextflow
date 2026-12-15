@@ -10,14 +10,14 @@
 [![GitHub Actions Linting Status](https://github.com/lescailab/sieve-nextflow/actions/workflows/linting.yml/badge.svg)](https://github.com/lescailab/sieve-nextflow/actions/workflows/linting.yml)
 [![nf-test](https://img.shields.io/badge/unit_tests-nf--test-337ab7.svg)](https://www.nf-test.com)
 
-[![Nextflow](https://img.shields.io/badge/version-%E2%89%A525.04.0-green?style=flat&logo=nextflow&logoColor=white&color=%230DC09D&link=https%3A%2F%2Fnextflow.io)](https://www.nextflow.io/)
+[![Nextflow](https://img.shields.io/badge/version-%E2%89%A525.10.0-green?style=flat&logo=nextflow&logoColor=white&color=%230DC09D&link=https%3A%2F%2Fnextflow.io)](https://www.nextflow.io/)
 [![nf-core template version](https://img.shields.io/badge/nf--core_template-3.5.2-green?style=flat&logo=nfcore&logoColor=white&color=%2324B064&link=https%3A%2F%2Fnf-co.re)](https://github.com/nf-core/tools/releases/tag/3.5.2)
 [![run with conda](http://img.shields.io/badge/run%20with-conda-3EB049?labelColor=000000&logo=anaconda)](https://docs.conda.io/en/latest/)
 [![run with docker](https://img.shields.io/badge/run%20with-docker-0db7ed?labelColor=000000&logo=docker)](https://www.docker.com/)
 [![run with singularity](https://img.shields.io/badge/run%20with-singularity-1d355c.svg?labelColor=000000)](https://sylabs.io/docs/)
 
 > [!NOTE]
-> **Releases.** Run a tagged release, for example `-r 1.4.2`, for reproducible results. The `dev` branch carries development changes, and its parameters, output paths and defaults can change between commits. See [Reproducibility](guidelines/reproducibility.md).
+> **Releases.** Run a tagged release, for example `-r 1.4.3`, for reproducible results. The `dev` branch carries development changes, and its parameters, output paths and defaults can change between commits. See [Reproducibility](guidelines/reproducibility.md).
 
 ## Introduction
 
@@ -31,7 +31,7 @@ Run a local smoke test with bundled data and stubbed process scripts:
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r 1.4.2 \
+  -r 1.4.3 \
   -profile test \
   -stub-run \
   --outdir results_stub
@@ -56,7 +56,7 @@ The ancestry PCA (`--run_pca true`, the default) excludes long-range LD regions.
 
 ```bash
 nextflow run lescailab/sieve-nextflow \
-  -r 1.4.2 \
+  -r 1.4.3 \
   -profile docker,gpu \
   --vcf /path/to/data.vcf.gz \
   --phenotypes /path/to/phenotypes.tsv \
@@ -75,13 +75,13 @@ The pipeline supports three top-level modes for the training side of the workflo
 
 ```bash
 # Mode 2: skip grid, keep CV
-nextflow run lescailab/sieve-nextflow -r 1.4.2 -profile docker,gpu \
+nextflow run lescailab/sieve-nextflow -r 1.4.3 -profile docker,gpu \
   --vcf data.vcf.gz --phenotypes pheno.tsv --genome_build GRCh38 \
   --pca_lrld_file /path/to/long_range_ld_grch38.txt \
   --train_lr 1e-4 --train_lambda_attr 0.1 --train_latent_dim 64
 
 # Mode 3: skip grid AND skip CV
-nextflow run lescailab/sieve-nextflow -r 1.4.2 -profile docker,gpu \
+nextflow run lescailab/sieve-nextflow -r 1.4.3 -profile docker,gpu \
   --vcf data.vcf.gz --phenotypes pheno.tsv --genome_build GRCh38 \
   --pca_lrld_file /path/to/long_range_ld_grch38.txt \
   --train_lr 1e-4 --train_lambda_attr 0.1 --train_latent_dim 64 \
@@ -94,7 +94,7 @@ By default the pipeline computes ancestry principal components from the VCF with
 
 ## Top-k gene / variant selection
 
-After null-baseline comparison, delta-rank derived from bootstrap-resampled null attributions (`sieve-bootstrap-null-calibration`) is the primary engine for top-k gene and top-k variant selection. The main-branch run publishes `gene_list_by_delta_rank.tsv`, `gene_list_by_z_attribution.tsv` (secondary diagnostic), and `variant_significance_rankings.csv` under `<cohort>/discovery/`. Tune the engine via `--bootstrap_top_k`, `--bootstrap_gene_delta_rank_aggregation`, `--bootstrap_exclude_sex_chroms`, and `--bootstrap_min_variants_per_gene`.
+After null-baseline comparison, delta-rank derived from bootstrap-resampled null attributions (`sieve-bootstrap-null-calibration`) is the primary engine for top-k gene and top-k variant selection. The main-branch run publishes `gene_list_by_delta_rank.tsv`, `gene_list_by_z_attribution.tsv` (secondary diagnostic), and `variant_significance_rankings.csv` under `<cohort>/ablation/<default_train_level>/gene_lists/` (`ablation/L3/gene_lists/` by default). Tune the engine via `--bootstrap_top_k`, `--bootstrap_gene_delta_rank_aggregation`, `--bootstrap_exclude_sex_chroms`, and `--bootstrap_min_variants_per_gene`.
 
 ## Documentation
 

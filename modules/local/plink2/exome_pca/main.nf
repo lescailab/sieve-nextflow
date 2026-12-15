@@ -26,9 +26,6 @@ process PLINK2_EXOME_PCA {
     tuple val(meta), path("*.log"), emit: logs
     path "versions.yml", emit: versions, topic: 'versions'
 
-    when:
-    task.ext.when == null || task.ext.when
-
     script:
     def prefix = task.ext.prefix ?: "${meta.id}"
     // Explicit null checks: a threshold of 0 is a valid choice and must not fall back to the default.

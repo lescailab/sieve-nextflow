@@ -12,8 +12,6 @@ process SIEVE_CREATE_NULL_BASELINE {
     tuple val(meta), path('preprocessed_NULL.pt'), emit: null_preprocessed
     tuple val(meta), path('null_creation.log'), emit: creation_log
     path "versions.yml", emit: versions, topic: 'versions'
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def args = task.ext.args ?: ''

@@ -44,43 +44,28 @@ input:
       type: channel
       description: "Channel of keyed fold partitions for the ablation trainings, real
         and null. Structure: [ val(cohort_id), path(best_fold_info.yaml) or [] ]"
+  - reuse_main_level:
+      type: boolean
+      description: "When true, the main analysis provides default_train_level (model,
+        null comparison, bootstrap), and that level is not trained again."
+  - ch_main_selection_payload:
+      type: channel
+      description: "Channel of the main model's selection payload, used as default_train_level
+        when reuse_main_level is true. Structure: [ val(meta), path(selection_payload) ]"
+  - ch_main_corrected:
+      type: channel
+      description: "Channel of the main analysis chrX-corrected rankings, used as default_train_level
+        when reuse_main_level is true. Structure: [ val(meta), path(corrected) ]"
+  - ch_main_calibrated:
+      type: channel
+      description: "Channel of the main analysis bootstrap-calibrated rankings, used as
+        default_train_level when reuse_main_level is true. Structure: [ val(meta), path(calibrated_rankings.csv)
+        ]"
 output:
-  - ablation_training_per_level:
+  - published:
       type: channel
-      description: Channel of per-level real ablation training payload directories.
-  - ablation_attributions_per_level:
-      type: channel
-      description: Channel of per-level real ablation attribution directories.
-  - null_training_per_level:
-      type: channel
-      description: Channel of per-level null ablation training payload directories.
-  - null_attributions_per_level:
-      type: channel
-      description: Channel of per-level null ablation attribution directories.
-  - attribution_comparison_per_level:
-      type: channel
-      description: Channel of per-level real-vs-null attribution comparison outputs.
-  - attribution_comparison_corrected_per_level:
-      type: channel
-      description: Channel of per-level chrX-corrected attribution comparison directories.
-  - bootstrap_calibration_per_level:
-      type: channel
-      description: Channel of per-level bootstrap-calibrated ranking files.
-  - gene_list_delta_per_level:
-      type: channel
-      description: Channel of per-level gene lists ranked by delta rank.
-  - gene_list_zattr_per_level:
-      type: channel
-      description: Channel of per-level gene lists ranked by z attribution.
-  - variant_significance_per_level:
-      type: channel
-      description: Channel of per-level variant significance ranking files.
-  - published_ablation_comparison:
-      type: channel
-      description: Channel of files and plots published under the ablation comparison output tree.
-  - published_co2:
-      type: channel
-      description: Channel of CodeCarbon emissions files.
+      description: "Channel of published items. Structure: [ val(level), val(model),
+        val(path under the cohort folder), path(file or directory) ]"
   - versions:
       type: channel
       description: Channel of software version entries emitted by nested modules.

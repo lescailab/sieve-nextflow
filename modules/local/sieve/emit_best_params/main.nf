@@ -12,8 +12,6 @@ process SIEVE_EMIT_BEST_PARAMS {
     tuple val(meta), path('best_params.yaml'), emit: best_params
     path "versions.yml", emit: versions, topic: 'versions'
 
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     // Render the in-memory params map to a side-file as JSON, then let Python load it.

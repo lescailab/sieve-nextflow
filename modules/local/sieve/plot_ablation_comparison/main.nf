@@ -12,8 +12,6 @@ process SIEVE_PLOT_ABLATION_COMPARISON {
     tuple val(meta), path('ablation_comparison_plot.png'), emit: plot
     path "versions.yml", emit: versions, topic: 'versions'
 
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def args = task.ext.args ?: ''

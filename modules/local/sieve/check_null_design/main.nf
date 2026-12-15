@@ -14,8 +14,6 @@ process SIEVE_CHECK_NULL_DESIGN {
     tuple val(meta), path('null_design_check.tsv'), emit: report
     path "versions.yml", emit: versions, topic: 'versions'
 
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def designArgs = pc_map ? "--design pc --pc-map ${pc_map} --num-pcs ${num_pcs}" : '--design none'

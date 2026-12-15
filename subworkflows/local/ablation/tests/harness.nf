@@ -24,9 +24,6 @@ workflow TEST_ABLATION {
         false,
         channel.empty(),
         channel.empty(),
-        channel.empty(),
-        channel.empty(),
-        channel.empty(),
         channel.empty()
     )
 

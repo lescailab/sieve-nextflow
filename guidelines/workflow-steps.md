@@ -98,9 +98,9 @@ Shortcut:
 Key outputs:
 
 ```text
-<cohort_id>/real_experiments/L3/cross_fold/cv_output/fold_*/
-<cohort_id>/real_experiments/L3/training/best_checkpoint.pt
-<cohort_id>/real_experiments/L3/training/best_fold_config.yaml
+<cohort_id>/training_histories/L3/real_cv/fold_*/
+<cohort_id>/ablation/L3/real/best_model.pt
+<cohort_id>/ablation/L3/real/config.yaml
 ```
 
 ## Explain
@@ -128,7 +128,7 @@ explain_output/attributions.npz
 Published under:
 
 ```text
-<cohort_id>/real_experiments/L3/attributions/
+<cohort_id>/raw_attributions/L3/real/
 ```
 
 ## Null
@@ -147,8 +147,9 @@ Implementation:
 Published under:
 
 ```text
-<cohort_id>/null_baselines/L3/
-<cohort_id>/attribution_comparison/L3/
+<cohort_id>/ablation/L3/
+<cohort_id>/raw_attributions/L3/null/
+<cohort_id>/training_histories/L3/null/
 ```
 
 ## Ablation
@@ -168,10 +169,10 @@ Implementation:
 Published under:
 
 ```text
-<cohort_id>/real_experiments/L*/
-<cohort_id>/null_baselines/L*/
-<cohort_id>/attribution_comparison/L*/
-<cohort_id>/ablation/
+<cohort_id>/ablation/L*/
+<cohort_id>/ablation/comparison_levels/
+<cohort_id>/training_histories/L*/
+<cohort_id>/raw_attributions/L*/
 ```
 
 When `ablation` is selected, `SIEVE_CREATE_NULL_BASELINE` runs automatically to produce the shuffled null dataset, regardless of whether `null` is also selected. Running `--execute_step ablation` therefore always produces per-level null comparisons. Including `null` additionally runs the full L3 null training, explanation, and attribution comparison.

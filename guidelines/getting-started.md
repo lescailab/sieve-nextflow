@@ -41,10 +41,10 @@ The smoke test publishes:
 results_stub/
 ├── cohort/
 │   ├── data/
-│   ├── real_experiments/
-│   ├── null_baselines/
-│   ├── attribution_comparison/
 │   ├── ablation/
+│   ├── training_histories/
+│   ├── raw_attributions/
+│   ├── co2_consumption/
 │   ├── epistasis/
 │   └── validation/
 └── pipeline_info/

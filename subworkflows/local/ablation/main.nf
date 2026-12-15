@@ -17,7 +17,7 @@ include { SIEVE_PLOT_ABLATION_COMPARISON as SIEVE_PLOT_ABLATION_COMPARISON_DELTA
 include { SIEVE_PLOT_ABLATION_COMPARISON as SIEVE_PLOT_ABLATION_COMPARISON_ZATTR } from '../../../modules/local/sieve/plot_ablation_comparison/main'
 include { SIEVE_GENERATE_GENE_LIST                                     } from '../../../modules/local/sieve/generate_gene_list/main'
 
-include { effectiveNumPcs; checkComparisonLevels } from '../../../lib/sieve_helpers'
+include { effectiveNumPcs; checkComparisonLevels; trainingPublishItems } from '../../../lib/sieve_helpers'
 workflow ABLATION {
 
     take:
@@ -32,9 +32,6 @@ workflow ABLATION {
     ch_main_selection_payload  // channel: [ val(meta), path(selection payload dir) ] best CV fold or main single training
     ch_main_corrected          // channel: [ val(meta), path(corrected dir) ]
     ch_main_calibrated         // channel: [ val(meta), path(calibrated_rankings.csv) ]
-    ch_main_gene_list_delta    // channel: [ val(meta), path(gene list) ]
-    ch_main_gene_list_zattr    // channel: [ val(meta), path(gene list) ]
-    ch_main_variant_significance // channel: [ val(meta), path(variant_significance_rankings.csv) ]
 
     main:
 
@@ -51,9 +48,6 @@ workflow ABLATION {
     def ch_main_payload     = reuse_main_level ? ch_main_selection_payload    : channel.empty()
     def ch_main_corr        = reuse_main_level ? ch_main_corrected            : channel.empty()
     def ch_main_calib       = reuse_main_level ? ch_main_calibrated           : channel.empty()
-    def ch_main_genes_delta = reuse_main_level ? ch_main_gene_list_delta      : channel.empty()
-    def ch_main_genes_zattr = reuse_main_level ? ch_main_gene_list_zattr      : channel.empty()
-    def ch_main_var_sig     = reuse_main_level ? ch_main_variant_significance : channel.empty()
 
     ch_ablation_specs = channel
         .fromList(ablationLevels)
@@ -84,7 +78,6 @@ workflow ABLATION {
 
     SIEVE_TRAIN_SINGLE_ABLATION(ch_ablation_train_input)
     ch_versions = ch_versions.mix(SIEVE_TRAIN_SINGLE_ABLATION.out.versions)
-    ch_published_co2 = SIEVE_TRAIN_SINGLE_ABLATION.out.emissions.map { _meta, emissions -> emissions }
     ch_plot_sources = ch_plot_sources.mix(SIEVE_TRAIN_SINGLE_ABLATION.out.selection_payload.map { _meta, run_dir -> run_dir })
 
     // Metrics comparison across levels
@@ -122,7 +115,6 @@ workflow ABLATION {
 
     SIEVE_EXPLAIN_ABLATION(ch_ablation_explain_input)
     ch_versions = ch_versions.mix(SIEVE_EXPLAIN_ABLATION.out.versions)
-    ch_published_co2 = ch_published_co2.mix(SIEVE_EXPLAIN_ABLATION.out.emissions.map { _meta, emissions -> emissions })
 
     // -----------------------------------------------------------------------
     // Per-level null training and explainability (reuse null preprocessed data)
@@ -151,7 +143,6 @@ workflow ABLATION {
 
     SIEVE_TRAIN_SINGLE_NULL_ABLATION(ch_null_ablation_train_input)
     ch_versions = ch_versions.mix(SIEVE_TRAIN_SINGLE_NULL_ABLATION.out.versions)
-    ch_published_co2 = ch_published_co2.mix(SIEVE_TRAIN_SINGLE_NULL_ABLATION.out.emissions.map { _meta, emissions -> emissions })
 
     ch_null_ablation_explain_input = SIEVE_TRAIN_SINGLE_NULL_ABLATION.out.train_artifacts
         .map { meta, _results, config, checkpoint ->
@@ -173,7 +164,6 @@ workflow ABLATION {
 
     SIEVE_EXPLAIN_NULL_ABLATION(ch_null_ablation_explain_input)
     ch_versions = ch_versions.mix(SIEVE_EXPLAIN_NULL_ABLATION.out.versions)
-    ch_published_co2 = ch_published_co2.mix(SIEVE_EXPLAIN_NULL_ABLATION.out.emissions.map { _meta, emissions -> emissions })
 
     // -----------------------------------------------------------------------
     // Per-level attribution comparison: real vs null
@@ -304,47 +294,49 @@ workflow ABLATION {
     ch_versions = ch_versions.mix(SIEVE_PLOT_ABLATION_COMPARISON_ZATTR.out.versions)
 
     // -----------------------------------------------------------------------
-    // Collect per-level outputs for publishing
+    // Published outputs: [level, model, path under the cohort folder, source]
     // -----------------------------------------------------------------------
 
-    ch_ablation_training_per_level = SIEVE_TRAIN_SINGLE_ABLATION.out.selection_payload
-    ch_ablation_attributions_per_level = SIEVE_EXPLAIN_ABLATION.out.explain_dir
-    ch_null_training_per_level = SIEVE_TRAIN_SINGLE_NULL_ABLATION.out.selection_payload
-    ch_null_attributions_per_level = SIEVE_EXPLAIN_NULL_ABLATION.out.explain_dir
-    ch_attribution_comparison_per_level = SIEVE_COMPARE_ATTRIBUTIONS_ABL.out.comparison
-    ch_attribution_comparison_corrected_per_level = SIEVE_CORRECT_CHRX_BIAS_ABL.out.corrected
-    ch_bootstrap_calibration_per_level = SIEVE_BOOTSTRAP_ABL.out.calibrated
-    // The per-level lists include the main analysis's lists at its level
-    ch_gene_list_delta_per_level = SIEVE_GENERATE_GENE_LIST.out.gene_list_delta.mix(ch_main_genes_delta)
-    ch_gene_list_zattr_per_level = SIEVE_GENERATE_GENE_LIST.out.gene_list_zattr.mix(ch_main_genes_zattr)
-    ch_variant_significance_per_level = SIEVE_GENERATE_GENE_LIST.out.variant_rankings.mix(ch_main_var_sig)
-
-    ch_published_ablation_summary = SIEVE_ABLATION_COMPARE.out.ablation_summary
-        .map { _meta, ablation_tsv, ablation_yaml -> [ablation_tsv, ablation_yaml] }
-
-    ch_published_ranking_delta = SIEVE_ABLATION_RANKING_COMPARE_DELTA.out.ranking_comparison
-        .map { _meta, jaccard_tsv, level_specific_tsv -> [jaccard_tsv, level_specific_tsv] }
-        .mix(SIEVE_PLOT_ABLATION_COMPARISON_DELTA.out.plot.map { _meta, plot_png -> plot_png })
-
-    ch_published_ranking_zattr = SIEVE_ABLATION_RANKING_COMPARE_ZATTR.out.ranking_comparison
-        .map { _meta, jaccard_tsv, level_specific_tsv -> [jaccard_tsv, level_specific_tsv] }
-        .mix(SIEVE_PLOT_ABLATION_COMPARISON_ZATTR.out.plot.map { _meta, plot_png -> plot_png })
+    ch_published = channel.empty()
+        .mix(SIEVE_TRAIN_SINGLE_ABLATION.out.train_artifacts.flatMap { meta, results, config, checkpoint -> trainingPublishItems(meta.level, 'real', results, config, checkpoint) })
+        .mix(SIEVE_TRAIN_SINGLE_ABLATION.out.history.map { meta, history -> tuple(meta.level, 'real', "training_histories/${meta.level}/real/training_history.yaml", history) })
+        .mix(SIEVE_TRAIN_SINGLE_ABLATION.out.emissions.map { meta, emissions -> tuple(meta.level, 'real', "co2_consumption/${meta.level}/real/emissions.csv", emissions) })
+        .mix(SIEVE_EXPLAIN_ABLATION.out.explain_dir.map { meta, explain_dir -> tuple(meta.level, 'real', "raw_attributions/${meta.level}/real", explain_dir) })
+        .mix(SIEVE_EXPLAIN_ABLATION.out.emissions.map { meta, emissions -> tuple(meta.level, 'real', "co2_consumption/${meta.level}/real/explain_emissions.csv", emissions) })
+        .mix(SIEVE_TRAIN_SINGLE_NULL_ABLATION.out.train_artifacts.flatMap { meta, results, config, checkpoint -> trainingPublishItems(meta.level, 'null', results, config, checkpoint) })
+        .mix(SIEVE_TRAIN_SINGLE_NULL_ABLATION.out.history.map { meta, history -> tuple(meta.level, 'null', "training_histories/${meta.level}/null/training_history.yaml", history) })
+        .mix(SIEVE_TRAIN_SINGLE_NULL_ABLATION.out.emissions.map { meta, emissions -> tuple(meta.level, 'null', "co2_consumption/${meta.level}/null/emissions.csv", emissions) })
+        .mix(SIEVE_EXPLAIN_NULL_ABLATION.out.explain_dir.map { meta, explain_dir -> tuple(meta.level, 'null', "raw_attributions/${meta.level}/null", explain_dir) })
+        .mix(SIEVE_EXPLAIN_NULL_ABLATION.out.emissions.map { meta, emissions -> tuple(meta.level, 'null', "co2_consumption/${meta.level}/null/explain_emissions.csv", emissions) })
+        .mix(SIEVE_COMPARE_ATTRIBUTIONS_ABL.out.comparison.flatMap { meta, summary, comparison_dir ->
+            [
+                tuple(meta.level, '-', "ablation/${meta.level}/comparison/comparison_summary.yaml", summary),
+                tuple(meta.level, '-', "ablation/${meta.level}/comparison/comparison_output", comparison_dir)
+            ]
+        })
+        .mix(SIEVE_CORRECT_CHRX_BIAS_ABL.out.corrected.map { meta, corrected_dir -> tuple(meta.level, '-', "ablation/${meta.level}/comparison/corrected", corrected_dir) })
+        .mix(SIEVE_BOOTSTRAP_ABL.out.calibrated.map { meta, calibrated -> tuple(meta.level, '-', "ablation/${meta.level}/calibrated_rankings.csv", calibrated) })
+        .mix(SIEVE_BOOTSTRAP_ABL.out.gene_stats.map { meta, gene_stats -> tuple(meta.level, '-', "ablation/${meta.level}/bootstrap_gene_stats.csv", gene_stats) })
+        .mix(SIEVE_BOOTSTRAP_ABL.out.summary.map { meta, summary -> tuple(meta.level, '-', "ablation/${meta.level}/bootstrap_summary.yaml", summary) })
+        // The gene lists of a level taken from the main analysis are published by the main analysis
+        .mix(SIEVE_GENERATE_GENE_LIST.out.gene_list_delta.map { meta, gene_list -> tuple(meta.level, '-', "ablation/${meta.level}/gene_lists/${gene_list.name}", gene_list) })
+        .mix(SIEVE_GENERATE_GENE_LIST.out.gene_list_zattr.map { meta, gene_list -> tuple(meta.level, '-', "ablation/${meta.level}/gene_lists/${gene_list.name}", gene_list) })
+        .mix(SIEVE_GENERATE_GENE_LIST.out.variant_rankings.map { meta, variant_csv -> tuple(meta.level, '-', "ablation/${meta.level}/gene_lists/${variant_csv.name}", variant_csv) })
+        // Cross-level comparison
+        .mix(SIEVE_ABLATION_COMPARE.out.ablation_summary.flatMap { _meta, ablation_tsv, ablation_yaml ->
+            [ablation_tsv, ablation_yaml].collect { f -> tuple('-', '-', "ablation/comparison_levels/${f.name}", f) }
+        })
+        .mix(SIEVE_ABLATION_RANKING_COMPARE_DELTA.out.ranking_comparison.flatMap { _meta, jaccard_tsv, level_specific_tsv ->
+            [jaccard_tsv, level_specific_tsv].collect { f -> tuple('-', '-', "ablation/comparison_levels/delta_rank/${f.name}", f) }
+        })
+        .mix(SIEVE_PLOT_ABLATION_COMPARISON_DELTA.out.plot.map { _meta, plot_png -> tuple('-', '-', "ablation/comparison_levels/delta_rank/${plot_png.name}", plot_png) })
+        .mix(SIEVE_ABLATION_RANKING_COMPARE_ZATTR.out.ranking_comparison.flatMap { _meta, jaccard_tsv, level_specific_tsv ->
+            [jaccard_tsv, level_specific_tsv].collect { f -> tuple('-', '-', "ablation/comparison_levels/z_attribution/${f.name}", f) }
+        })
+        .mix(SIEVE_PLOT_ABLATION_COMPARISON_ZATTR.out.plot.map { _meta, plot_png -> tuple('-', '-', "ablation/comparison_levels/z_attribution/${plot_png.name}", plot_png) })
 
     emit:
-    ablation_training_per_level                 = ch_ablation_training_per_level
-    ablation_attributions_per_level             = ch_ablation_attributions_per_level
-    null_training_per_level                     = ch_null_training_per_level
-    null_attributions_per_level                 = ch_null_attributions_per_level
-    attribution_comparison_per_level            = ch_attribution_comparison_per_level
-    attribution_comparison_corrected_per_level  = ch_attribution_comparison_corrected_per_level
-    bootstrap_calibration_per_level             = ch_bootstrap_calibration_per_level
-    gene_list_delta_per_level                   = ch_gene_list_delta_per_level
-    gene_list_zattr_per_level                   = ch_gene_list_zattr_per_level
-    variant_significance_per_level              = ch_variant_significance_per_level
-    published_ablation_summary                  = ch_published_ablation_summary
-    published_ranking_delta                     = ch_published_ranking_delta
-    published_ranking_zattr                     = ch_published_ranking_zattr
-    published_co2                               = ch_published_co2
+    published                                   = ch_published    // channel: [ val(level), val(model), val(path under the cohort folder), path(file or dir) ]
     versions                                    = ch_versions
     plot_sources                                = ch_plot_sources
 }

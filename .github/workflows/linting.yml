@@ -10,7 +10,8 @@ on:
 jobs:
   module-outputs:
     # Every module output other than versions must be read by a workflow or subworkflow,
-    # so that no output stays in the work directory unpublished.
+    # so that no output stays in the work directory unpublished. The check is per
+    # process: one alias reading an output covers all aliases of that process.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5

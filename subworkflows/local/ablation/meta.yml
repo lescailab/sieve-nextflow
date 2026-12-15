@@ -44,6 +44,23 @@ input:
       type: channel
       description: "Channel of keyed fold partitions for the ablation trainings, real
         and null. Structure: [ val(cohort_id), path(best_fold_info.yaml) or [] ]"
+  - reuse_main_level:
+      type: boolean
+      description: "When true, the main analysis provides default_train_level (model,
+        null comparison, bootstrap), and that level is not trained again."
+  - ch_main_selection_payload:
+      type: channel
+      description: "Channel of the main model's selection payload, used as default_train_level
+        when reuse_main_level is true. Structure: [ val(meta), path(selection_payload) ]"
+  - ch_main_corrected:
+      type: channel
+      description: "Channel of the main analysis chrX-corrected rankings, used as default_train_level
+        when reuse_main_level is true. Structure: [ val(meta), path(corrected) ]"
+  - ch_main_calibrated:
+      type: channel
+      description: "Channel of the main analysis bootstrap-calibrated rankings, used as
+        default_train_level when reuse_main_level is true. Structure: [ val(meta), path(calibrated_rankings.csv)
+        ]"
 output:
   - published:
       type: channel

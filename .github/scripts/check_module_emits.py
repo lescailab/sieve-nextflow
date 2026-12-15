@@ -3,8 +3,9 @@
 
 Every named output (`emit:`) of every process under modules/, other than `versions`,
 must be read as `<ALIAS>.out.<emit>` in a workflow or subworkflow, through at least one
-of the names the process is included under. An output read nowhere is never published:
-it stays in the work directory only.
+of the names the process is included under. The check is per process, not per alias:
+an output read under one alias passes for every other alias of the same process. An
+output read nowhere is never published: it stays in the work directory only.
 
 Usage: check_module_emits.py [PIPELINE_DIR]
 """

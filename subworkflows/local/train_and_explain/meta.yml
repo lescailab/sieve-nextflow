@@ -57,9 +57,18 @@ output:
       type: channel
       description: Keyed channel of the selected fold's partition, [ val(cohort_id),
         path(best_fold_info.yaml) ]; empty when no cross-validation runs.
-  - published_co2:
+  - main_selection_payload:
       type: channel
-      description: Channel of CodeCarbon emissions files.
+      description: Channel of the main model's selection payload, [ val(meta), path(selection_payload)
+        ]; from the selected cross-validation fold, or from the single training.
+  - main_corrected:
+      type: channel
+      description: Channel of the main analysis chrX-corrected rankings, [ val(meta),
+        path(corrected) ]; empty when the null comparison does not run.
+  - main_calibrated:
+      type: channel
+      description: Channel of the main analysis bootstrap-calibrated rankings, [ val(meta),
+        path(calibrated_rankings.csv) ]; empty when the null comparison does not run.
   - versions:
       type: channel
       description: Channel of software version entries emitted by nested modules.

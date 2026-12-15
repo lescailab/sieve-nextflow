@@ -1,0 +1,17 @@
+name: module-outputs
+# Every module output other than versions must be read by a workflow or subworkflow,
+# so that no output stays in the work directory unpublished. The check is per
+# process: one alias reading an output covers all aliases of that process.
+on:
+  pull_request:
+  release:
+    types: [published]
+
+jobs:
+  module-outputs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+
+      - name: Check that every module output is consumed or published
+        run: python3 .github/scripts/check_module_emits.py

@@ -16,6 +16,7 @@ components:
   - sieve/compare/attributions
   - sieve/bootstrap/null/calibration
   - sieve/correct/chrx/bias
+  - sieve/generate/gene/list
   - resolveexecutesteps
 input:
   - _ch_selection_meta:
